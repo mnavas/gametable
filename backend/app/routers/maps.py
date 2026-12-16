@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import fog as fogmod
 from .. import storage
 from ..database import get_db
 from ..deps import get_owned_campaign, get_owned_map
@@ -63,26 +64,34 @@ def delete_map(m: Map = Depends(get_owned_map), db: Session = Depends(get_db)):
 
 @router.post("/maps/{map_id}/fog", response_model=MapDM)
 async def update_fog(payload: FogUpdate, m: Map = Depends(get_owned_map), db: Session = Depends(get_db)):
-    """Reveal/hide a region, or reset. Fog is a list of revealed shapes.
+    """Change the fog. Fog is the list of revealed rects (see app/fog.py).
 
-    v1 model: `fog = {"revealed": [shape, ...]}`. 'reveal' appends; 'hide' is
-    recorded so the client can subtract it; 'reset' clears. (A richer boolean
-    geometry merge can replace this later.)
+    ops: 'reveal' adds a rect; 'hide' covers a rect again (subtracted from the
+    revealed rects, so players see it straight away); 'reset' covers the whole
+    map; 'set' replaces the revealed list (``shape={"revealed": [...]}``) —
+    used by the DM client's undo.
     """
-    fog = dict(m.fog or {})
-    revealed = list(fog.get("revealed", []))
-    hidden = list(fog.get("hidden", []))
+    fog_state = dict(m.fog or {})
+    revealed = fogmod.clean_list(fog_state.get("revealed", []))
+    # Fold in "hidden" shapes stored by older versions, which players never saw.
+    for legacy in fogmod.clean_list(fog_state.get("hidden", [])):
+        revealed = fogmod.cover(revealed, legacy)
 
-    if payload.op == "reveal" and payload.shape:
-        revealed.append(payload.shape)
-    elif payload.op == "hide" and payload.shape:
-        hidden.append(payload.shape)
+    shape = fogmod.clean_rect(payload.shape) if payload.op in ("reveal", "hide") else None
+    if payload.op == "reveal" and shape:
+        revealed.append(shape)
+    elif payload.op == "hide" and shape:
+        revealed = fogmod.cover(revealed, shape)
     elif payload.op == "reset":
-        revealed, hidden = [], []
+        revealed = []
+    elif payload.op == "set" and isinstance(payload.shape, dict):
+        revealed = fogmod.clean_list(payload.shape.get("revealed"))
     else:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Invalid fog op/shape")
 
-    m.fog = {"revealed": revealed, "hidden": hidden}
+    if len(revealed) > fogmod.MAX_SHAPES:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Too many fog shapes — reset the fog")
+    m.fog = {"revealed": revealed, "hidden": []}
     db.commit()
     db.refresh(m)
 

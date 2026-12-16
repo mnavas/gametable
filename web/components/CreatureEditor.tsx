@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { API_URL, api, getToken, mediaUrl } from "../lib/api";
 import type { Creature } from "../lib/types";
+import { Modal, friendlyError, useUI } from "./ui";
 
 interface Props {
   creature: Creature;
   onChange: (c: Creature) => void;
   onClose: () => void;
-  onDelete: (id: string) => void;
+  onDelete: (c: Creature) => void;
 }
 
 /** Loads a protected (DM-only) image by fetching with the auth header. */
@@ -20,8 +21,7 @@ function AuthImage({ path, alt }: { path: string; alt: string }) {
       try {
         const res = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${getToken()}` } });
         if (!res.ok) return;
-        const blob = await res.blob();
-        revoked = URL.createObjectURL(blob);
+        revoked = URL.createObjectURL(await res.blob());
         setUrl(revoked);
       } catch {
         /* ignore */
@@ -31,138 +31,203 @@ function AuthImage({ path, alt }: { path: string; alt: string }) {
       if (revoked) URL.revokeObjectURL(revoked);
     };
   }, [path]);
-  if (!url) return <div style={thumbEmpty}>loading…</div>;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={url} alt={alt} style={thumb} />;
+  return url ? <img src={url} alt={alt} style={thumb} /> : <div style={thumbEmpty}>loading…</div>;
 }
 
 function ImageSlot({
   label,
+  hint,
   path,
   protectedAsset,
+  round,
   onUpload,
 }: {
   label: string;
+  hint: string;
   path: string | null | undefined;
   protectedAsset?: boolean;
-  onUpload: (f: File) => void;
+  round?: boolean;
+  onUpload: (f: File) => Promise<void>;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
+  const take = async (f: File | undefined) => {
+    if (!f || !f.type.startsWith("image/")) return;
+    setBusy(true);
+    try {
+      await onUpload(f);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const shape = round ? { borderRadius: "50%" } : {};
   return (
-    <div style={{ textAlign: "center" }}>
-      <div style={{ fontSize: 11, color: "#7b8494", marginBottom: 4 }}>{label}</div>
-      {path ? (
+    <label
+      className={`dropzone ${over ? "over" : ""}`}
+      style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: 10, borderWidth: 1, flex: 1 }}
+      title={`${hint} — click or drop an image`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        take(e.dataTransfer.files?.[0]);
+      }}
+    >
+      <span style={{ fontSize: 12, fontWeight: 600, color: protectedAsset ? "var(--dm)" : "var(--text)" }}>{label}</span>
+      {busy ? (
+        <div style={{ ...thumbEmpty, ...shape }}>Uploading…</div>
+      ) : path ? (
         protectedAsset ? (
           <AuthImage path={path} alt={label} />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaUrl(path) ?? ""} alt={label} style={thumb} />
+          <img src={mediaUrl(path) ?? ""} alt={label} style={{ ...thumb, ...shape }} />
         )
       ) : (
-        <div style={thumbEmpty}>none</div>
+        <div style={{ ...thumbEmpty, ...shape }}>＋ Add</div>
       )}
-      <label style={uploadBtn}>
-        Upload
-        <input
-          type="file"
-          accept="image/*"
-          style={{ display: "none" }}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) onUpload(f);
-            e.target.value = "";
-          }}
-        />
-      </label>
-    </div>
+      <span className="faint" style={{ fontSize: 11, textAlign: "center" }}>{hint}</span>
+      <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} />
+    </label>
   );
 }
 
+const VIS = [
+  { v: "hidden", icon: "🔒", title: "DM only", text: "Players can't click it for info." },
+  { v: "campaign_public", icon: "👁", title: "Players", text: "Players see the public part when they click the token." },
+  { v: "server_shared", icon: "📚", title: "Bestiary", text: "Also shared (public part only) with other DMs on this server." },
+];
+
 export default function CreatureEditor({ creature, onChange, onClose, onDelete }: Props) {
+  const { toast, confirm } = useUI();
   const [c, setC] = useState<Creature>(creature);
   const [saving, setSaving] = useState(false);
   useEffect(() => setC(creature), [creature]);
 
   const set = (patch: Partial<Creature>) => setC((prev) => ({ ...prev, ...patch }));
+  const dirty =
+    c.name !== creature.name ||
+    c.type !== creature.type ||
+    c.visibility !== creature.visibility ||
+    c.public_stats !== creature.public_stats ||
+    (c.hidden_stats ?? "") !== (creature.hidden_stats ?? "");
 
   const save = async () => {
+    if (!c.name.trim()) {
+      toast("Give the creature a name first.", { kind: "error" });
+      return;
+    }
     setSaving(true);
     try {
       const updated = await api.updateCreature(c.id, {
-        name: c.name,
+        name: c.name.trim(),
         type: c.type,
         visibility: c.visibility,
         public_stats: c.public_stats,
         hidden_stats: c.hidden_stats,
       });
       onChange(updated);
+      toast(`Saved · ${updated.name}`, { kind: "ok" });
       onClose();
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't save the creature."), { kind: "error" });
     } finally {
       setSaving(false);
     }
   };
 
   const upload = async (kind: "token" | "display" | "hidden", f: File) => {
-    const updated = await api.uploadCreatureImage(c.id, kind, f);
-    setC(updated);
-    onChange(updated);
+    try {
+      const updated = await api.uploadCreatureImage(c.id, kind, f);
+      // Keep unsaved text edits; take only the new image path.
+      const key = `${kind}_image_path` as const;
+      setC((prev) => ({ ...prev, [key]: updated[key] }));
+      onChange({ ...creature, [key]: updated[key] });
+      toast(`${kind === "token" ? "Token art" : kind === "display" ? "Portrait" : "Secret image"} updated`, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Upload failed."), { kind: "error" });
+    }
+  };
+
+  const remove = async () => {
+    const ok = await confirm({
+      title: `Delete ${creature.name}?`,
+      body: "Its stats and images are removed for good. Tokens already on a map stay as plain discs.",
+      confirmLabel: "Delete creature",
+      danger: true,
+    });
+    if (ok) {
+      onDelete(creature);
+      onClose();
+    }
   };
 
   return (
-    <div style={overlay} onClick={onClose}>
-      <div style={modal} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h2 style={{ margin: 0 }}>Edit creature</h2>
-          <button onClick={onClose} style={ghost}>✕</button>
+    <Modal onClose={onClose} dirty={dirty} width={600}>
+      <div
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save();
+        }}
+      >
+        <div className="modal-head">
+          <h2>Edit creature</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>
 
-        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-          <input value={c.name} onChange={(e) => set({ name: e.target.value })} placeholder="Name" style={{ ...input, flex: 1 }} />
-          <select value={c.type} onChange={(e) => set({ type: e.target.value })} style={input}>
+        <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+          <input autoFocus className="input input-lg" value={c.name} onChange={(e) => set({ name: e.target.value })} placeholder="Name" style={{ flex: 1, fontWeight: 600 }} />
+          <select className="select" value={c.type} onChange={(e) => set({ type: e.target.value })} title="Player characters can be claimed by players from the table link">
             <option value="creature">Creature</option>
             <option value="npc">NPC</option>
-            <option value="player">Player</option>
+            <option value="player">Player character</option>
           </select>
         </div>
 
-        <label style={fieldLabel}>Visibility</label>
-        <select value={c.visibility ?? "hidden"} onChange={(e) => set({ visibility: e.target.value })} style={{ ...input, width: "100%" }}>
-          <option value="hidden">Hidden — DM only</option>
-          <option value="campaign_public">Campaign public — players can see public content</option>
-          <option value="server_shared">Server shared — add public content to the server bestiary</option>
-        </select>
-
-        <div style={{ display: "flex", gap: 14, justifyContent: "space-around", margin: "16px 0" }}>
-          <ImageSlot label="Token (public)" path={c.token_image_path} onUpload={(f) => upload("token", f)} />
-          <ImageSlot label="Display (public)" path={c.display_image_path} onUpload={(f) => upload("display", f)} />
-          <ImageSlot label="Hidden (DM only)" path={c.hidden_image_path} protectedAsset onUpload={(f) => upload("hidden", f)} />
+        <span className="field-label">Who can see it</span>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+          {VIS.map((o) => {
+            const on = (c.visibility ?? "hidden") === o.v;
+            return (
+              <button key={o.v} type="button" className={`btn ${on ? "active" : ""}`} style={{ flexDirection: "column", alignItems: "flex-start", whiteSpace: "normal", textAlign: "left", gap: 2, padding: "8px 10px" }} onClick={() => set({ visibility: o.v })}>
+                <span style={{ fontWeight: 600 }}>{o.icon} {o.title}</span>
+                <span className="faint" style={{ fontSize: 11.5 }}>{o.text}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <label style={fieldLabel}>Public stats — players see this on click</label>
-        <textarea value={c.public_stats} onChange={(e) => set({ public_stats: e.target.value })} style={textarea} rows={3} placeholder="AC, visible description…" />
+        <span className="field-label">Images</span>
+        <div style={{ display: "flex", gap: 8 }}>
+          <ImageSlot label="Token" hint="Round disc on the map" round path={c.token_image_path} onUpload={(f) => upload("token", f)} />
+          <ImageSlot label="Portrait" hint="Shown when players click" path={c.display_image_path} onUpload={(f) => upload("display", f)} />
+          <ImageSlot label="🔒 Secret image" hint="Only you ever see it" path={c.hidden_image_path} protectedAsset onUpload={(f) => upload("hidden", f)} />
+        </div>
 
-        <label style={{ ...fieldLabel, color: "#e0a0a0" }}>Hidden stats — DM only 🔒</label>
-        <textarea value={c.hidden_stats ?? ""} onChange={(e) => set({ hidden_stats: e.target.value })} style={{ ...textarea, borderColor: "#5a3a3a" }} rows={4} placeholder="HP, tactics, secret identity…" />
+        <label className="field-label" htmlFor="pub">Public stats — what players see when they click</label>
+        <textarea id="pub" className="textarea" value={c.public_stats} onChange={(e) => set({ public_stats: e.target.value })} rows={3} placeholder="AC 13 · A hulking shape in rusted mail…" />
 
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 16 }}>
-          <button onClick={() => { onDelete(c.id); onClose(); }} style={danger}>Delete</button>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button onClick={onClose} style={ghost}>Cancel</button>
-            <button onClick={save} disabled={saving} style={primary}>{saving ? "…" : "Save"}</button>
+        <label className="field-label" htmlFor="sec" style={{ color: "var(--dm)" }}>🔒 Secret notes — only you</label>
+        <textarea id="sec" className="textarea" value={c.hidden_stats ?? ""} onChange={(e) => set({ hidden_stats: e.target.value })} rows={4} placeholder="HP 27 · Tactics, weaknesses, true identity…" style={{ borderColor: "rgba(240,192,96,.3)" }} />
+
+        <div className="modal-foot">
+          <button className="btn btn-danger" onClick={remove}>Delete</button>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span className="faint small">{dirty ? "Unsaved changes" : ""}</span>
+            <button className="btn" onClick={onClose}>Cancel</button>
+            <button className="btn btn-primary" onClick={save} disabled={saving} title="Save (Ctrl+Enter)">
+              {saving ? "Saving…" : "Save"} <span className="kbd">Ctrl ↵</span>
+            </button>
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
-const overlay: React.CSSProperties = { position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "grid", placeItems: "center", zIndex: 50, padding: 20 };
-const modal: React.CSSProperties = { background: "#171a22", border: "1px solid #2a2f3c", borderRadius: 12, padding: 22, width: "min(560px, 100%)", maxHeight: "90vh", overflowY: "auto" };
-const input: React.CSSProperties = { background: "#0f1218", border: "1px solid #2a2f3c", color: "#e8e8ea", borderRadius: 7, padding: "8px 10px", fontSize: 14 };
-const textarea: React.CSSProperties = { ...input, width: "100%", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit" };
-const fieldLabel: React.CSSProperties = { display: "block", fontSize: 12, color: "#7b8494", margin: "12px 0 4px" };
-const thumb: React.CSSProperties = { width: 84, height: 84, objectFit: "cover", borderRadius: 8, border: "1px solid #2a2f3c" };
-const thumbEmpty: React.CSSProperties = { width: 84, height: 84, display: "grid", placeItems: "center", borderRadius: 8, border: "1px dashed #2a2f3c", color: "#6b7280", fontSize: 11 };
-const uploadBtn: React.CSSProperties = { display: "inline-block", marginTop: 6, fontSize: 12, color: "#7aa2ff", cursor: "pointer" };
-const ghost: React.CSSProperties = { background: "#232838", border: "1px solid #2a2f3c", color: "#e8e8ea", borderRadius: 7, padding: "7px 12px", cursor: "pointer" };
-const primary: React.CSSProperties = { background: "#3b5bdb", border: "none", color: "#fff", borderRadius: 7, padding: "7px 16px", cursor: "pointer" };
-const danger: React.CSSProperties = { background: "#3a1d24", border: "1px solid #5a3a3a", color: "#ffb4b4", borderRadius: 7, padding: "7px 12px", cursor: "pointer" };
+const thumb: React.CSSProperties = { width: 78, height: 78, objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)" };
+const thumbEmpty: React.CSSProperties = { width: 78, height: 78, display: "grid", placeItems: "center", borderRadius: 10, background: "var(--surface-2)", color: "var(--faint)", fontSize: 12 };

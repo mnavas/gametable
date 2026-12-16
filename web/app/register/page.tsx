@@ -1,8 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import AuthShell from "../../components/AuthShell";
+import { friendlyError } from "../../components/ui";
 import { api, setToken } from "../../lib/api";
 
 export default function RegisterPage() {
@@ -22,31 +24,34 @@ export default function RegisterPage() {
       setToken(res.access_token);
       router.push("/campaigns");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Registration failed");
-    } finally {
+      const msg = friendlyError(err, "Registration failed.");
+      setError(/already registered/i.test(msg) ? "That email already has an account — sign in instead." : msg);
       setBusy(false);
     }
   };
 
+  const short = password.length > 0 && password.length < 8;
+
   return (
-    <main style={wrap}>
-      <form onSubmit={submit} style={card}>
-        <h1 style={{ marginTop: 0 }}>🎲 Create your DM account</h1>
-        {error && <div style={errBox}>{error}</div>}
-        <input style={input} placeholder="Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
-        <input style={input} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input style={input} type="password" placeholder="Password (min 8 chars)" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
-        <button style={primary} disabled={busy}>{busy ? "…" : "Create account"}</button>
-        <p style={{ fontSize: 13, color: "#9aa0ad" }}>
-          Have an account? <Link href="/login" style={{ color: "#7aa2ff" }}>Sign in</Link>
+    <AuthShell title="Create your DM account" subtitle="One account per Dungeon Master on this server.">
+      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        {error && <div className="small" style={errBox}>{error}</div>}
+        <label className="field-label" htmlFor="dn" style={{ marginTop: 0 }}>Display name <span className="faint">— players see this</span></label>
+        <input id="dn" className="input input-lg" autoFocus value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="e.g. Mario" required />
+        <label className="field-label" htmlFor="email">Email</label>
+        <input id="email" className="input input-lg" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <label className="field-label" htmlFor="pw">Password</label>
+        <input id="pw" className="input input-lg" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
+        <span className="small" style={{ color: short ? "var(--dm)" : "var(--faint)", marginTop: 4 }}>
+          {short ? `${8 - password.length} more character${8 - password.length === 1 ? "" : "s"} needed` : "At least 8 characters."}
+        </span>
+        <button className="btn btn-primary btn-lg" style={{ marginTop: 16 }} disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
+        <p className="muted small" style={{ margin: "14px 0 0", textAlign: "center" }}>
+          Already have one? <Link href="/login">Sign in</Link>
         </p>
       </form>
-    </main>
+    </AuthShell>
   );
 }
 
-const wrap: React.CSSProperties = { minHeight: "100vh", display: "grid", placeItems: "center", padding: "1rem" };
-const card: React.CSSProperties = { width: "min(360px, 100%)", display: "flex", flexDirection: "column", gap: 10, background: "#171a22", padding: 24, borderRadius: 12, border: "1px solid #242a36" };
-const input: React.CSSProperties = { background: "#0f1218", border: "1px solid #2a2f3c", color: "#e8e8ea", borderRadius: 8, padding: "10px 12px", fontSize: 15 };
-const primary: React.CSSProperties = { background: "#3b5bdb", color: "#fff", border: "none", borderRadius: 8, padding: "11px", fontSize: 15, cursor: "pointer" };
-const errBox: React.CSSProperties = { background: "#3a1d24", color: "#ffb4b4", padding: "8px 12px", borderRadius: 8, fontSize: 13 };
+const errBox: React.CSSProperties = { background: "var(--danger-soft)", color: "#ffc4c4", padding: "9px 12px", borderRadius: 8, marginBottom: 6 };

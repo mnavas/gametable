@@ -4,11 +4,14 @@ import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import DicePanel from "../../../components/DicePanel";
-import { api, mediaUrl } from "../../../lib/api";
+import { ConnectionDot, Logo, Modal, friendlyError, useUI } from "../../../components/ui";
+import { ApiError, api, mediaUrl } from "../../../lib/api";
 import type { Creature, DiceRoll, GalleryImage, GameMap, Note, Seat, SeatClaim, Token, Viewer } from "../../../lib/types";
 import { playerSocketUrl, useWS, type WSMessage } from "../../../lib/useWS";
 
 const TableCanvas = dynamic(() => import("../../../components/TableCanvas"), { ssr: false });
+
+const NAME_KEY = "gametable_player_name";
 
 function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   const i = list.findIndex((x) => x.id === item.id);
@@ -18,10 +21,14 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return copy;
 }
 
+type View = "map" | "image" | "notes";
+
 export default function PlayerPage() {
   const { token } = useParams<{ token: string }>();
+  const { toast } = useUI();
 
-  const [error, setError] = useState<string | null>(null);
+  const [fatal, setFatal] = useState<{ title: string; body: string; retry?: boolean } | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [campaignName, setCampaignName] = useState("");
   const [map, setMap] = useState<GameMap | null>(null);
   const [tokens, setTokens] = useState<Token[]>([]);
@@ -29,26 +36,34 @@ export default function PlayerPage() {
   const [seatId, setSeatId] = useState<string | null>(null);
   const [rolls, setRolls] = useState<DiceRoll[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
-  const [view, setView] = useState<"map" | "image" | "notes">("map");
+  const [unreadNotes, setUnreadNotes] = useState(false);
+  const [view, setView] = useState<View>("map");
   const [detail, setDetail] = useState<Creature | null>(null);
-  const [playerName, setPlayerName] = useState("Player");
+  const [playerName, setPlayerName] = useState("");
   const [viewers, setViewers] = useState<Viewer[]>([]);
   const [seats, setSeats] = useState<Seat[]>([]);
   const [claim, setClaim] = useState<SeatClaim | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   const claimRef = useRef<SeatClaim | null>(null);
+  const viewRef = useRef<View>("map");
+  viewRef.current = view;
+  const notesRef = useRef<Note[]>([]);
+  notesRef.current = notes;
 
   const seatStoreKey = `gametable_seat_${token}`;
-  const storeClaim = useCallback((c: SeatClaim | null) => {
-    claimRef.current = c;
-    setClaim(c);
-    try {
-      if (c) window.localStorage.setItem(seatStoreKey, JSON.stringify(c));
-      else window.localStorage.removeItem(seatStoreKey);
-    } catch {
-      /* private mode — in-memory only */
-    }
-  }, [seatStoreKey]);
+  const storeClaim = useCallback(
+    (c: SeatClaim | null) => {
+      claimRef.current = c;
+      setClaim(c);
+      try {
+        if (c) window.localStorage.setItem(seatStoreKey, JSON.stringify(c));
+        else window.localStorage.removeItem(seatStoreKey);
+      } catch {
+        /* private mode — in-memory only */
+      }
+    },
+    [seatStoreKey],
+  );
 
   const reloadState = useCallback(async () => {
     const s = await api.playerState(token, claimRef.current?.claim_token);
@@ -57,299 +72,419 @@ export default function PlayerPage() {
     setTokens(s.tokens);
     setActiveImage(s.active_image);
     setSeatId(s.seat_id);
+    return s;
   }, [token]);
 
-  const onMessage = useCallback((msg: WSMessage) => {
-    switch (msg.type) {
-      case "state":
-        setMap((msg.map as GameMap | null) ?? null);
-        setTokens((msg.tokens as Token[]) ?? []);
-        setActiveImage((msg.active_image as GalleryImage | null) ?? null);
-        break;
-      case "presence":
-        setViewers((msg.viewers as Viewer[]) ?? []);
-        break;
-      case "notes": {
-        // DM shared / un-shared / edited a handout — update the Notes tab live.
-        const next = (msg.notes as Note[]) ?? [];
-        setNotes(next);
-        if (next.length === 0) setView((v) => (v === "notes" ? "map" : v));
-        break;
+  const onMessage = useCallback(
+    (msg: WSMessage) => {
+      switch (msg.type) {
+        case "state":
+          setMap((msg.map as GameMap | null) ?? null);
+          setTokens((msg.tokens as Token[]) ?? []);
+          setActiveImage((msg.active_image as GalleryImage | null) ?? null);
+          break;
+        case "presence":
+          setViewers((msg.viewers as Viewer[]) ?? []);
+          break;
+        case "notes": {
+          const next = (msg.notes as Note[]) ?? [];
+          const known = new Set(notesRef.current.map((n) => n.id));
+          const fresh = next.filter((n) => !known.has(n.id));
+          setNotes(next);
+          if (fresh.length) {
+            if (viewRef.current !== "notes") setUnreadNotes(true);
+            toast(`New handout from the DM · ${fresh[0].title}`, { action: { label: "Read", run: () => openView("notes") } });
+          }
+          if (next.length === 0) setView((v) => (v === "notes" ? "map" : v));
+          break;
+        }
+        case "seats": {
+          const incoming = (msg.seats as Seat[]) ?? [];
+          setSeats((prev) => {
+            const byId = new Map(prev.map((s) => [s.id, s]));
+            return incoming.map((s) => ({ ...byId.get(s.id), ...s }));
+          });
+          // The DM freed our character: forget the claim.
+          const mine = claimRef.current;
+          if (mine && !incoming.some((s) => s.id === mine.seat_id && s.claimed)) {
+            storeClaim(null);
+            setSeatId(null);
+            toast("The DM freed your character — pick one again when you're ready.");
+          }
+          break;
+        }
+        case "token_upsert":
+        case "token_move":
+          setTokens((prev) => upsert(prev, msg.token as Token));
+          break;
+        case "token_delete":
+          setTokens((prev) => prev.filter((t) => t.id !== msg.token_id));
+          break;
+        case "dice_roll":
+          setRolls((prev) => [msg.roll as DiceRoll, ...prev]);
+          break;
+        case "fog":
+          setMap((m) => (m && m.id === msg.map_id ? { ...m, fog: msg.fog as GameMap["fog"] } : m));
+          break;
+        case "active_image":
+          reloadState()
+            .then((s) => {
+              if (msg.image_id && s.active_image) {
+                setView("image");
+                toast(`The DM is showing you · ${s.active_image.name}`);
+              } else setView((v) => (v === "image" ? "map" : v));
+            })
+            .catch(() => undefined);
+          break;
+        case "active_map":
+          reloadState()
+            .then((s) => {
+              if (s.active_map) {
+                setView((v) => (v === "notes" ? v : s.active_image ? v : "map"));
+                toast(`The DM opened a new map · ${s.active_map.name}`);
+              }
+            })
+            .catch(() => undefined);
+          break;
       }
-      case "seats": {
-        // Merge live claim state in; keep the thumbnails from the initial fetch.
-        const incoming = (msg.seats as Seat[]) ?? [];
-        setSeats((prev) => {
-          const byId = new Map(prev.map((s) => [s.id, s]));
-          return incoming.map((s) => ({ ...byId.get(s.id), ...s }));
-        });
-        break;
-      }
-      case "token_upsert":
-      case "token_move":
-        setTokens((prev) => upsert(prev, msg.token as Token));
-        break;
-      case "token_delete":
-        setTokens((prev) => prev.filter((t) => t.id !== msg.token_id));
-        break;
-      case "dice_roll":
-        setRolls((prev) => [msg.roll as DiceRoll, ...prev]);
-        break;
-      case "fog":
-        setMap((m) => (m && m.id === msg.map_id ? { ...m, fog: msg.fog as GameMap["fog"] } : m));
-        break;
-      case "active_image":
-        reloadState();
-        setView(msg.image_id ? "image" : "map");
-        break;
-      case "active_map":
-        reloadState();
-        break;
-    }
-  }, [reloadState]);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reloadState, storeClaim, toast],
+  );
 
-  const { send } = useWS(playerSocketUrl(token, claim?.claim_token), onMessage);
+  const { send, status } = useWS(loaded ? playerSocketUrl(token, claim?.claim_token) : null, onMessage);
+
+  const load = useCallback(async () => {
+    setFatal(null);
+    try {
+      const saved = window.localStorage.getItem(seatStoreKey);
+      if (saved) {
+        const c = JSON.parse(saved) as SeatClaim;
+        claimRef.current = c;
+        setClaim(c);
+      }
+      setPlayerName(window.localStorage.getItem(NAME_KEY) ?? "");
+    } catch {
+      /* ignore */
+    }
+    try {
+      const s = await reloadState();
+      if (claimRef.current && !s.seat_id) storeClaim(null); // stale claim (DM reset it)
+      setRolls(await api.playerDiceLog(token));
+      setNotes(await api.playerNotes(token).catch(() => []));
+      const ss = await api.playerSeats(token).catch(() => [] as Seat[]);
+      setSeats(ss);
+      if (ss.length > 0 && !claimRef.current) setShowPicker(true);
+      setLoaded(true);
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 401 || e.status === 403)) {
+        setFatal({
+          title: "This table link doesn't work",
+          body: "The DM may have replaced it with a new one. Ask them for the current link.",
+        });
+      } else {
+        setFatal({ title: "Can't reach the table", body: friendlyError(e, "Something went wrong."), retry: true });
+      }
+    }
+  }, [reloadState, seatStoreKey, storeClaim, token]);
 
   useEffect(() => {
-    (async () => {
-      // Restore a character this browser already claimed (survives refresh).
+    load();
+  }, [load]);
+
+  // Announce the player's name to the table (debounced) and remember it.
+  useEffect(() => {
+    if (!loaded || status !== "open") return;
+    const t = setTimeout(() => {
+      send({ type: "presence", name: playerName.trim() || claim?.name || "Player" });
       try {
-        const saved = window.localStorage.getItem(seatStoreKey);
-        if (saved) {
-          const c = JSON.parse(saved) as SeatClaim;
-          claimRef.current = c;
-          setClaim(c);
-        }
+        window.localStorage.setItem(NAME_KEY, playerName.trim());
       } catch {
         /* ignore */
       }
-      try {
-        await reloadState();
-        setRolls(await api.playerDiceLog(token));
-        try {
-          setNotes(await api.playerNotes(token));
-        } catch {
-          /* notes are optional */
-        }
-        try {
-          const ss = await api.playerSeats(token);
-          setSeats(ss);
-          // Offer the picker on arrival if there are characters and none is ours yet.
-          if (ss.length > 0 && !claimRef.current) setShowPicker(true);
-        } catch {
-          /* seats are optional */
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "This link is invalid or expired.");
-      }
-    })();
+    }, 400);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, reloadState]);
+  }, [playerName, loaded, status, claim?.name]);
+
+  function openView(v: View) {
+    setView(v);
+    if (v === "notes") setUnreadNotes(false);
+  }
 
   async function pickSeat(seat: Seat) {
     if (seat.claimed) return;
+    const name = playerName.trim();
     try {
-      const c = await api.claimSeat(token, seat.id, playerName);
+      const c = await api.claimSeat(token, seat.id, name || "Player");
       storeClaim(c);
       setShowPicker(false);
-      if (playerName === "Player") setPlayerName(c.name);
       await reloadState();
+      toast(`You're playing ${c.name} — drag your token (green ring) to move`, { kind: "ok", ms: 5000 });
     } catch {
-      // Someone grabbed it first — refresh the list so it shows as taken.
-      try {
-        setSeats(await api.playerSeats(token));
-      } catch {
-        /* ignore */
-      }
+      toast(`Someone just picked ${seat.name}. Choose another character.`, { kind: "error" });
+      setSeats(await api.playerSeats(token).catch(() => seats));
     }
   }
 
   async function leaveSeat() {
     const c = claimRef.current;
-    if (c) {
-      try {
-        await api.releaseSeat(token, c.claim_token);
-      } catch {
-        /* ignore */
-      }
-    }
-    storeClaim(null);
-    await reloadState();
-    try {
-      setSeats(await api.playerSeats(token));
-    } catch {
-      /* ignore */
-    }
+    storeClaim(null); // clear first, so the seats broadcast isn't read as "the DM freed you"
+    if (c) await api.releaseSeat(token, c.claim_token).catch(() => undefined);
+    await reloadState().catch(() => undefined);
+    setSeats(await api.playerSeats(token).catch(() => seats));
+    toast(`You left ${c?.name ?? "your character"} — someone else can pick it now`);
   }
 
-  // Announce the player's chosen name to the table.
+  // Token art: fetch each creature's PUBLIC card once (hidden creatures 404 → plain disc).
+  const [art, setArt] = useState<Record<string, string | null>>({});
+  const artAsked = useRef<Set<string>>(new Set());
   useEffect(() => {
-    send({ type: "presence", name: playerName });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerName]);
+    const ids = Array.from(new Set(tokens.map((t) => t.creature_id).filter((x): x is string => !!x)));
+    for (const id of ids) {
+      if (artAsked.current.has(id)) continue;
+      artAsked.current.add(id);
+      api
+        .playerCreature(token, id)
+        .then((c) => setArt((a) => ({ ...a, [id]: c.token_image_path })))
+        .catch(() => setArt((a) => ({ ...a, [id]: null })));
+    }
+  }, [tokens, token]);
 
-  const canMove = (t: Token) => !!seatId && t.owner_seat_id === seatId;
+  const isOwn = (t: Token) => !!seatId && t.owner_seat_id === seatId;
+  const myToken = tokens.find(isOwn);
 
   async function onTokenClick(t: Token) {
     if (!t.creature_id) return;
     try {
       setDetail(await api.playerCreature(token, t.creature_id));
     } catch {
-      /* no public info */
+      toast(`The DM hasn't shared any details about ${t.label || "that"}.`);
     }
   }
 
-  if (error) return <main style={{ display: "grid", placeItems: "center", height: "100vh", color: "#ffb4b4" }}>{error}</main>;
+  // ------------------------------------------------------------- render ---
+  if (fatal)
+    return (
+      <main className="empty" style={{ height: "100vh" }}>
+        <Logo size={44} />
+        <p className="empty-title">{fatal.title}</p>
+        <span style={{ maxWidth: 420 }}>{fatal.body}</span>
+        {fatal.retry && <button className="btn btn-primary" onClick={load}>Try again</button>}
+      </main>
+    );
+  if (!loaded)
+    return (
+      <main className="empty" style={{ height: "100vh" }}>
+        <Logo size={36} />
+        Joining the table…
+      </main>
+    );
+
+  const claimedSeat = claim ? seats.find((s) => s.id === claim.seat_id) : null;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 280px", height: "100vh" }}>
-      <main style={{ position: "relative", background: "#0c0e14" }}>
-        <div style={toolbar}>
-          <strong style={{ marginRight: 8 }}>{campaignName}</strong>
-          <button onClick={() => setView("map")} style={{ ...toolBtn, background: view === "map" ? "#3b5bdb" : "#232838" }}>Map</button>
+    <div style={{ display: "grid", gridTemplateRows: "52px 1fr", height: "100vh", overflow: "hidden" }}>
+      <header style={topbar}>
+        <Logo size={24} />
+        <h1 className="ellipsis" style={{ fontSize: 16, margin: 0, maxWidth: 280 }} title={campaignName}>{campaignName}</h1>
+        <div className="tabs" style={{ marginLeft: 12 }}>
+          <button className={`tab ${view === "map" ? "active" : ""}`} onClick={() => openView("map")} style={{ padding: "5px 12px" }}>🗺 Map</button>
           <button
-            onClick={() => setView("image")}
+            className={`tab ${view === "image" ? "active" : ""}`}
+            onClick={() => openView("image")}
             disabled={!activeImage}
-            style={{ ...toolBtn, background: view === "image" ? "#3b5bdb" : "#232838", opacity: activeImage ? 1 : 0.5 }}
+            title={activeImage ? activeImage.name : "The DM isn't showing an image right now"}
+            style={{ padding: "5px 12px", opacity: activeImage ? 1 : 0.45 }}
           >
-            Handout{activeImage ? " •" : ""}
+            🖼 Handout{activeImage && view !== "image" && <span className="dot" style={{ background: "var(--accent)", marginLeft: 4 }} />}
           </button>
           <button
-            onClick={() => setView("notes")}
+            className={`tab ${view === "notes" ? "active" : ""}`}
+            onClick={() => openView("notes")}
             disabled={notes.length === 0}
-            style={{ ...toolBtn, background: view === "notes" ? "#3b5bdb" : "#232838", opacity: notes.length ? 1 : 0.5 }}
+            title={notes.length ? "Notes the DM shared" : "No notes shared yet"}
+            style={{ padding: "5px 12px", opacity: notes.length ? 1 : 0.45 }}
           >
-            Notes{notes.length ? ` (${notes.length})` : ""}
+            📜 Notes {notes.length > 0 && <span className="count">{notes.length}</span>}
+            {unreadNotes && <span className="dot" style={{ background: "var(--accent)", marginLeft: 2 }} />}
           </button>
         </div>
-
-        {view === "notes" ? (
-          <div style={{ position: "absolute", inset: 0, overflowY: "auto", padding: "56px 24px 24px" }}>
-            <div style={{ maxWidth: 680, margin: "0 auto" }}>
-              {notes.map((n) => (
-                <article key={n.id} style={{ marginBottom: 28 }}>
-                  <h2 style={{ margin: "0 0 8px", color: "#e8e8ea" }}>{n.title}</h2>
-                  <div style={{ whiteSpace: "pre-wrap", color: "#c4c9d4", lineHeight: 1.6 }}>{n.body}</div>
-                </article>
-              ))}
-            </div>
-          </div>
-        ) : view === "image" && activeImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaUrl(activeImage.image_path) ?? ""} alt={activeImage.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-        ) : (
-          <TableCanvas
-            map={map}
-            tokens={tokens}
-            isDM={false}
-            canMoveToken={canMove}
-            onTokenMove={(id, x, y) => send({ type: "token_move", token_id: id, x, y })}
-            onTokenClick={onTokenClick}
-          />
-        )}
-
-        {detail && (
-          <div style={modalWrap} onClick={() => setDetail(null)}>
-            <div style={modal} onClick={(e) => e.stopPropagation()}>
-              <button onClick={() => setDetail(null)} style={{ ...toolBtn, float: "right" }}>✕</button>
-              <h2 style={{ marginTop: 0 }}>{detail.name}</h2>
-              {detail.display_image_path && (
+        <div style={{ flex: 1 }} />
+        <ConnectionDot status={status} />
+        {seats.length > 0 &&
+          (claim ? (
+            <button className="btn" onClick={() => setShowPicker(true)} title="Your character — click to change">
+              {claimedSeat?.token_image_path ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={mediaUrl(detail.display_image_path) ?? ""} alt={detail.name} style={{ maxWidth: "100%", borderRadius: 8 }} />
+                <img src={mediaUrl(claimedSeat.token_image_path) ?? ""} alt="" className="thumb" style={{ width: 22, height: 22, border: `2px solid ${claim.color}` }} />
+              ) : (
+                <span className="dot" style={{ background: claim.color }} />
               )}
-              {detail.public_stats && <p style={{ whiteSpace: "pre-wrap", color: "#d4d8e0" }}>{detail.public_stats}</p>}
-            </div>
-          </div>
-        )}
+              {claim.name}
+            </button>
+          ) : (
+            <button className="btn btn-primary" onClick={() => setShowPicker(true)}>🎭 Pick your character</button>
+          ))}
+      </header>
 
-        {showPicker && (
-          <div style={modalWrap} onClick={() => setShowPicker(false)}>
-            <div style={{ ...modal, maxWidth: 540 }} onClick={(e) => e.stopPropagation()}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <h2 style={{ margin: 0 }}>Choose your character</h2>
-                <button onClick={() => setShowPicker(false)} style={toolBtn}>✕</button>
-              </div>
-              <p style={{ color: "#9aa3b2", fontSize: 13, marginTop: 6 }}>
-                Pick the hero you&apos;re playing. Once taken, a character is greyed out for everyone else.
-              </p>
-              <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-                {seats.map((s) => {
-                  const mine = claim?.seat_id === s.id;
-                  const taken = s.claimed && !mine;
-                  return (
-                    <button
-                      key={s.id}
-                      onClick={() => pickSeat(s)}
-                      disabled={taken}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 12, textAlign: "left",
-                        background: mine ? "#1d2a24" : "#0f1218",
-                        border: `1px solid ${mine ? "#3a6b55" : taken ? "#2a2f3c" : "#39507e"}`,
-                        color: "#e8e8ea", borderRadius: 10, padding: "10px 12px",
-                        cursor: taken ? "not-allowed" : "pointer", opacity: taken ? 0.55 : 1,
-                      }}
-                    >
-                      {s.token_image_path ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={mediaUrl(s.token_image_path) ?? ""} alt={s.name} style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover", border: `2px solid ${s.color}` }} />
-                      ) : (
-                        <span style={{ width: 44, height: 44, borderRadius: "50%", background: s.color, display: "inline-block" }} />
-                      )}
-                      <span style={{ flex: 1 }}>
-                        <span style={{ display: "block", fontSize: 15, fontWeight: 600 }}>{s.name}</span>
-                        <span style={{ fontSize: 12, color: taken ? "#c98b8b" : mine ? "#7fe0b0" : "#8a93a2" }}>
-                          {mine ? "Yours" : taken ? `Taken${s.claimed_by ? ` by ${s.claimed_by}` : ""}` : "Available"}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 300px", minHeight: 0 }}>
+        <main style={{ position: "relative", background: "var(--canvas)", minWidth: 0 }}>
+          {view === "notes" ? (
+            <div style={{ position: "absolute", inset: 0, overflowY: "auto", padding: "28px 24px" }}>
+              <div style={{ maxWidth: 680, margin: "0 auto", display: "grid", gap: 16 }}>
+                {notes.map((n) => (
+                  <article key={n.id} className="card" style={{ padding: "18px 22px" }}>
+                    <h2 style={{ margin: "0 0 10px", fontSize: 19 }}>{n.title}</h2>
+                    <div style={{ whiteSpace: "pre-wrap", color: "#cfd0da", lineHeight: 1.65 }}>{n.body || <span className="faint">(empty)</span>}</div>
+                  </article>
+                ))}
               </div>
             </div>
+          ) : view === "image" && activeImage ? (
+            <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 20 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={mediaUrl(activeImage.image_path) ?? ""} alt={activeImage.name} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 8, boxShadow: "0 20px 50px rgba(0,0,0,.5)" }} />
+              <div className="floating small" style={{ position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)", padding: "6px 12px" }}>
+                🖼 {activeImage.name}
+              </div>
+            </div>
+          ) : map ? (
+            <>
+              <TableCanvas map={map} tokens={tokens} isDM={false} isOwn={isOwn} tokenImage={(t) => (t.creature_id ? art[t.creature_id] ?? null : null)} canMoveToken={isOwn} onTokenMove={(id, x, y) => send({ type: "token_move", token_id: id, x, y })} onTokenClick={onTokenClick} />
+              <div className="floating small muted" style={{ position: "absolute", left: 12, bottom: 12, padding: "7px 12px", maxWidth: "70%" }}>
+                {myToken
+                  ? <>Drag <strong style={{ color: "var(--ok)" }}>{myToken.label}</strong> (green ring) to move · click any token for details</>
+                  : claim
+                    ? `${claim.name} isn't on this map yet — the DM will place you.`
+                    : seats.length
+                      ? "Watching. Pick a character to move your own token."
+                      : "Click a token for details · drag to look around · scroll to zoom"}
+              </div>
+            </>
+          ) : (
+            <div className="empty" style={{ height: "100%" }}>
+              <span style={{ fontSize: 40 }}>🕯</span>
+              <p className="empty-title">Waiting for the DM</p>
+              <span>The map appears here as soon as the DM opens one.</span>
+            </div>
+          )}
+        </main>
+
+        <aside style={{ background: "var(--surface)", borderLeft: "1px solid var(--line)", padding: 12, display: "flex", flexDirection: "column", gap: 16, minHeight: 0, overflow: "hidden" }}>
+          <section>
+            <label className="label" htmlFor="pname" style={{ display: "block", marginBottom: 6 }}>Your name</label>
+            <input id="pname" className="input" value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder="So the DM knows who's who" style={{ width: "100%" }} />
+          </section>
+          <section>
+            <p className="label" style={{ marginBottom: 6 }}>At the table · {viewers.length}</p>
+            {viewers.map((v, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 2px", fontSize: 13 }}>
+                <span className="dot" style={{ background: v.is_dm ? "var(--dm)" : seats.find((x) => x.id === v.seat_id)?.color ?? "var(--faint)" }} />
+                <span className="ellipsis" style={{ flex: 1 }}>{v.name}</span>
+                {v.is_dm && <span className="badge badge-dm">DM</span>}
+                {!v.is_dm && v.seat_id && v.seat_id === seatId && <span className="badge badge-ok">you</span>}
+              </div>
+            ))}
+          </section>
+          <section style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
+            <p className="label" style={{ marginBottom: 8 }}>Dice</p>
+            <DicePanel
+              rolls={rolls}
+              me={playerName.trim() || claim?.name}
+              onRoll={(f, v) => api.playerRoll(token, f, v, playerName.trim() || claim?.name || "Player")}
+            />
+          </section>
+        </aside>
+      </div>
+
+      {detail && (
+        <Modal onClose={() => setDetail(null)} width={480}>
+          <div className="modal-head">
+            <h2>{detail.name}</h2>
+            <button className="icon-btn" onClick={() => setDetail(null)} aria-label="Close">✕</button>
           </div>
-        )}
-      </main>
+          {detail.display_image_path && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={mediaUrl(detail.display_image_path) ?? ""} alt={detail.name} style={{ width: "100%", borderRadius: 10, marginTop: 12 }} />
+          )}
+          {detail.public_stats ? (
+            <p style={{ whiteSpace: "pre-wrap", color: "#d4d5de", lineHeight: 1.6 }}>{detail.public_stats}</p>
+          ) : (
+            <p className="faint">The DM hasn&apos;t shared anything else about this one.</p>
+          )}
+        </Modal>
+      )}
 
-      <aside style={{ background: "#13161d", borderLeft: "1px solid #222834", padding: 14, overflowY: "auto" }}>
-        <h3 style={label}>You</h3>
-        <input value={playerName} onChange={(e) => setPlayerName(e.target.value)} style={input} placeholder="Your name" />
-
-        {seats.length > 0 && (
-          <div style={{ marginTop: 12 }}>
-            <h3 style={label}>Your character</h3>
+      {showPicker && (
+        <Modal onClose={() => setShowPicker(false)} width={540}>
+          <div className="modal-head">
+            <h2>Choose your character</h2>
+            <button className="icon-btn" onClick={() => setShowPicker(false)} aria-label="Close">✕</button>
+          </div>
+          <p className="muted small" style={{ margin: "6px 0 14px" }}>
+            Welcome to <strong>{campaignName}</strong>. Pick the hero you&apos;re playing — you&apos;ll be able to move their token.
+          </p>
+          {!claim && (
+            <>
+              <label className="field-label" htmlFor="pickname" style={{ marginTop: 0 }}>Your name</label>
+              <input id="pickname" autoFocus className="input" value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder="e.g. Sam" style={{ width: "100%", marginBottom: 14 }} />
+            </>
+          )}
+          <div style={{ display: "grid", gap: 8 }}>
+            {seats.map((s) => {
+              const mine = claim?.seat_id === s.id;
+              const taken = s.claimed && !mine;
+              return (
+                <button
+                  key={s.id}
+                  onClick={() => (mine ? setShowPicker(false) : pickSeat(s))}
+                  disabled={taken || (!!claim && !mine)}
+                  className="row"
+                  style={{
+                    padding: "10px 12px",
+                    border: `1px solid ${mine ? "rgba(110,231,168,.5)" : "var(--line)"}`,
+                    background: mine ? "var(--ok-soft)" : "var(--surface-2)",
+                    opacity: taken ? 0.5 : 1,
+                    cursor: taken ? "not-allowed" : "pointer",
+                  }}
+                >
+                  {s.token_image_path ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={mediaUrl(s.token_image_path) ?? ""} alt="" className="thumb" style={{ width: 46, height: 46, border: `2px solid ${s.color}` }} />
+                  ) : (
+                    <span className="thumb" style={{ width: 46, height: 46, background: s.color }} />
+                  )}
+                  <span style={{ flex: 1 }}>
+                    <span style={{ display: "block", fontSize: 15, fontWeight: 600 }}>{s.name}</span>
+                    <span className="small" style={{ color: taken ? "var(--faint)" : mine ? "var(--ok)" : "var(--muted)" }}>
+                      {mine ? "You're playing this character" : taken ? `Taken${s.claimed_by ? ` by ${s.claimed_by}` : ""}` : "Available — click to play"}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="modal-foot">
             {claim ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ width: 12, height: 12, borderRadius: "50%", background: claim.color, display: "inline-block" }} />
-                <span style={{ flex: 1, fontSize: 14 }}>{claim.name}</span>
-                <button onClick={leaveSeat} style={{ ...toolBtn, fontSize: 12, padding: "5px 9px" }}>Leave</button>
-              </div>
+              <button className="btn btn-danger" onClick={() => { setShowPicker(false); leaveSeat(); }}>Leave {claim.name}</button>
             ) : (
-              <button onClick={() => setShowPicker(true)} style={{ ...toolBtn, width: "100%" }}>
-                🎭 Pick a character
-              </button>
+              <span className="faint small">You can also just watch.</span>
             )}
+            <button className="btn" onClick={() => setShowPicker(false)}>{claim ? "Close" : "Just watch"}</button>
           </div>
-        )}
-
-        <h3 style={{ ...label, marginTop: 18 }}>At the table ({viewers.length})</h3>
-        {viewers.map((v, i) => (
-          <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 2 }}>
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: v.color, display: "inline-block" }} />
-            {v.name}
-            {v.is_dm && <span style={{ color: "#f0c060" }}> (DM)</span>}
-          </div>
-        ))}
-
-        <h3 style={{ ...label, marginTop: 18 }}>Dice</h3>
-        <DicePanel rolls={rolls} onRoll={(f, v) => api.playerRoll(token, f, v, playerName)} />
-      </aside>
+        </Modal>
+      )}
     </div>
   );
 }
 
-const toolbar: React.CSSProperties = { position: "absolute", top: 10, left: 10, zIndex: 5, display: "flex", gap: 8, alignItems: "center" };
-const toolBtn: React.CSSProperties = { background: "#232838", border: "1px solid #2a2f3c", color: "#e8e8ea", borderRadius: 7, padding: "7px 11px", cursor: "pointer", fontSize: 13 };
-const label: React.CSSProperties = { fontSize: 12, textTransform: "uppercase", color: "#7b8494", letterSpacing: 0.5 };
-const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", background: "#0f1218", border: "1px solid #2a2f3c", color: "#e8e8ea", borderRadius: 6, padding: "8px 10px" };
-const modalWrap: React.CSSProperties = { position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "grid", placeItems: "center", zIndex: 10, padding: 20 };
-const modal: React.CSSProperties = { background: "#171a22", border: "1px solid #2a2f3c", borderRadius: 12, padding: 20, maxWidth: 480, maxHeight: "80vh", overflowY: "auto" };
+const topbar: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  padding: "0 12px",
+  borderBottom: "1px solid var(--line)",
+  background: "var(--surface)",
+  minWidth: 0,
+};

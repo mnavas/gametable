@@ -1,5 +1,5 @@
 // WebSocket hook for live table sync. Reconnects automatically.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { API_URL } from "./api";
 
 export interface WSMessage {
@@ -22,10 +22,13 @@ export function playerSocketUrl(shareToken: string, claimToken?: string | null):
   return claimToken ? `${base}&claim_token=${encodeURIComponent(claimToken)}` : base;
 }
 
+export type WSStatus = "connecting" | "open" | "closed";
+
 export function useWS(url: string | null, onMessage: (msg: WSMessage) => void) {
   const wsRef = useRef<WebSocket | null>(null);
   const handlerRef = useRef(onMessage);
   handlerRef.current = onMessage;
+  const [status, setStatus] = useState<WSStatus>("connecting");
 
   useEffect(() => {
     if (!url) return;
@@ -36,6 +39,7 @@ export function useWS(url: string | null, onMessage: (msg: WSMessage) => void) {
       if (closed) return;
       const ws = new WebSocket(url);
       wsRef.current = ws;
+      ws.onopen = () => setStatus("open");
       ws.onmessage = (ev) => {
         try {
           handlerRef.current(JSON.parse(ev.data));
@@ -44,7 +48,10 @@ export function useWS(url: string | null, onMessage: (msg: WSMessage) => void) {
         }
       };
       ws.onclose = () => {
-        if (!closed) retry = setTimeout(connect, 1500);
+        if (!closed) {
+          setStatus("closed");
+          retry = setTimeout(connect, 1500);
+        }
       };
       ws.onerror = () => ws.close();
     };
@@ -62,5 +69,5 @@ export function useWS(url: string | null, onMessage: (msg: WSMessage) => void) {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
   };
 
-  return { send };
+  return { send, status };
 }

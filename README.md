@@ -9,6 +9,8 @@ Players join a campaign through a share link (no account needed), see the fog-ob
 map with live tokens, click tokens for public info, view handouts the DM pushes, and
 roll dice in a shared log (publicly or silently).
 
+![The DM's view of a session](assets/screenshots/dm-session.png)
+
 **Website:** https://mnavas.github.io/gametable/ · **Docs:** [installation](docs/installation.md)
 · [DM guide](docs/dm-guide.md) · [player guide](docs/player-guide.md) · [architecture](docs/architecture.md)
 
@@ -32,7 +34,7 @@ docker compose up --build     # db :5433, api :8001, web :3000
 ```
 
 - API docs: http://localhost:8001/docs
-- Web stub: http://localhost:3000 (shows API health)
+- Web app: http://localhost:3000
 - First registered account becomes the server admin.
 
 The schema is managed by **Alembic**; `docker compose` runs `alembic upgrade head`
@@ -62,7 +64,8 @@ backend/            FastAPI service
     alembic/        Database migrations
 web/                Next.js (TypeScript) app
   lib/              api.ts, useWS.ts, types.ts
-  components/       TableCanvas, DicePanel, CreatureEditor
+  components/       TableCanvas, DicePanel, CreatureEditor, NotesEditor,
+                    BestiaryBrowser, ui (toasts, modal, shortcuts sheet)
   app/              login, register, campaigns/[id] (DM), play/[token] (player)
 content/adventures/ Ready-to-import adventures (incl. a free CC BY 4.0 one-shot)
 docs/               installation, dm-guide, player-guide, architecture, protocol, bundle format
@@ -92,12 +95,28 @@ Import `content/adventures/the-sunless-shrine.zip` (**Campaigns → Import bundl
 run it. Text and art are **CC BY 4.0**; rules use the **SRD 5.1** under CC BY 4.0 —
 see the adventure's [NOTICE](content/adventures/the-sunless-shrine/NOTICE.md).
 
+## Keyboard shortcuts (DM view)
+
+Press **?** in a session for the full sheet.
+
+| Key | Action |
+|---|---|
+| **V** / **R** / **C** | Select & move · Reveal fog · Cover with fog |
+| **H** | Hide / show the selected token to players |
+| **Del** · **E** · **[ ]** | Remove · edit · resize the selected token |
+| **Ctrl+Z** | Undo (fog, token moves, hide/show, removals, note deletes) |
+| **+ / − / 0** | Zoom in · out · fit the map |
+| **I** | Invite players (copy the table link) |
+| **Alt** (while dragging) | Place a token without grid snap |
+| **Esc** | Deselect / back to the Select tool |
+
 ## Documentation
 
 - [Installation & self-hosting](docs/installation.md) — Docker, env, LAN/internet, backups
 - [DM guide](docs/dm-guide.md) — run a session end to end
 - [Player guide](docs/player-guide.md) — joining via the share link
 - [Bundle format](docs/BUNDLE_FORMAT.md) — export/import, and how to author a `.zip` by hand
+- [Changelog](CHANGELOG.md)
 - [Architecture](docs/architecture.md) and [WebSocket protocol](docs/WEBSOCKET_PROTOCOL.md) — for contributors
 
 ## Support

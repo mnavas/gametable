@@ -18,132 +18,164 @@ and the **share links** you give players.
 
 ---
 
-## 2. Maps & fog of war
+## 2. The session screen
 
-- In the campaign, open the **Maps** panel and **upload a map image** (PNG/JPG/WebP).
-  The first map you upload becomes the active scene; click any map to switch to it.
-- A square **grid** is drawn over the map. (Grid size, colour, and the distance one
-  square represents — feet, metres, or whatever unit your system uses — are configurable
-  per map.)
-- **Fog of war:** players start seeing nothing. Turn on the **Fog tool** and drag a
-  rectangle to **reveal** an area; use **Reset fog** to cover everything again.
-  You always see the whole map (fog shows as a dim tint); players see only the
-  revealed regions.
+One window, four zones:
 
-Pan with drag, zoom with the scroll wheel.
+- **Top bar** — the campaign name, **Players see …** (the map or image on your players'
+  screens right now), a **Live** connection dot, how many players are connected, and
+  **Invite players** (the one button you need before the game).
+- **Library (left)** — tabs for **Creatures**, **Maps**, **Images** and **Notes**.
+- **The table (middle)** — the map, a **tool rail** (Select, Reveal, Cover, Undo) and
+  zoom controls.
+- **At the table & Dice (right)** — who's connected, who plays which character, and the
+  dice log.
+
+Press **?** at any time for every keyboard shortcut.
 
 ---
 
-## 3. Creatures: public vs hidden
+## 3. Maps & fog of war
 
-Open the **Creatures** panel to build your library — monsters, NPCs, and the
-players' characters. Click a creature to open its editor, where you set:
+- **Drop a map image** (PNG/JPG/WebP) onto the empty table, or use the **Maps** tab. The
+  first map goes straight onto the table; later ones offer **Show it now**. Click any map
+  in the Maps tab to switch scenes — the top bar confirms what players now see.
+- A square **grid** is drawn over the map, and tokens **snap** to it (hold **Alt** while
+  dragging to place freely). Grid size, colour, and the distance one square represents are
+  configurable per map.
+- **Fog of war:** players start seeing nothing. Press **R** (Reveal) and drag a rectangle
+  to uncover an area; press **C** (Cover) and drag to hide an area again. The options bar
+  also has **Reveal all** and **Cover all**. Every fog change can be undone with
+  **Ctrl+Z** (or the toast's **Undo** button). You always see the whole map — fog shows as
+  a dim tint — while players see only the revealed regions.
+
+Pan by dragging empty space, zoom with the wheel or **+ / −**, and press **0** to fit the map.
+
+---
+
+## 4. Creatures: public vs hidden
+
+Open the **Creatures** tab to build your library — monsters, NPCs, and the players'
+characters. Type a name and press Enter to create one, then click it to open its editor,
+where you set:
 
 - **Name & type** (creature / NPC / player).
-- **Visibility:** *Hidden* (DM-only), *Campaign public* (players can see the public
-  parts), or *Server shared* (also contributes the creature's **public** content to the
+- **Who can see it:** *DM only*, *Players* (players see the public parts when they click
+  the token), or *Bestiary* (also contributes the creature's **public** content to the
   shared bestiary every DM on this server can browse — your hidden stats and hidden image
   stay private to you).
 - **Public stats** — rich text players see when they click the token.
 - **Hidden stats** — DM-only text (HP, tactics, secret identity). **Never sent to
   players.**
-- **Three images:** a **token** image (shown on the map), a **display** image
-  (public, shown to players on click), and a **hidden** image (DM-only — e.g. the
-  real stat block).
+- **Three images** (click or drop a file on each): a **token** (shown on the map), a
+  **portrait** (public, shown to players on click), and a **secret image** (DM-only —
+  e.g. the real stat block).
+
+Closing the editor with unsaved changes asks first; **Ctrl+Enter** saves.
 
 > The split is enforced on the server: hidden stats and the hidden image are never
 > delivered to a player's browser, not merely hidden in their UI.
 
-**Reuse creatures across campaigns — the shared bestiary.** Click **📚 Browse bestiary**
-in the Creatures panel to see every creature any DM has marked *Server shared*. **Add**
+**Reuse creatures across campaigns — the shared bestiary.** Click **📚 Browse the shared
+bestiary** in the Creatures tab to see every creature any DM has shared. **Add**
 one and it's copied into the current campaign (public stats and art only; its art is
 duplicated into your campaign, so it keeps working even if the original is later changed
 or removed). The copy starts with empty hidden stats — fill in your own secrets. To
-contribute, set one of your own creatures to *Server shared* in its editor.
+contribute, set one of your own creatures to *Bestiary* in its editor.
 
 ---
 
-## 4. Tokens on the map
+## 5. Tokens on the map
 
-- With a map active, click the **＋** next to a creature to **drop a token** onto it.
+- **Drag a creature from the library onto the map** to place a token right there (or
+  hover it and click **＋** to drop it in the middle of the map).
 - **Drag** tokens to move them — every connected player sees the move live.
-- **Click a token** (as the DM) to toggle it **hidden from players** — perfect for an
-  ambush. Hidden tokens show for you with a dashed red border; players don't receive
-  them at all until you reveal them.
+- **Click a token** to select it. The token panel (top right of the map) lets you:
+  - **Hide / show it to players** (**H**) — perfect for an ambush. Hidden tokens show for
+    you faded, with a dashed outline and a small "hidden" badge; players don't receive them
+    at all until you reveal them.
+  - **Resize** it (**[** / **]**).
+  - **Edit** its creature (**E**).
+  - **Remove** it from the map (**Del**).
+
+  Every one of these can be undone.
 - Players can move **their own** character token once they've claimed that character
-  (see below); everything else is yours to move. Drop a **player**-type creature on the
-  map and it automatically becomes a claimable character — no extra setup.
+  (see below); everything else is yours to move. Place a **player character** creature on
+  the map and it automatically becomes a claimable character — no extra setup.
 
 ---
 
-## 5. Dice — open or secret
+## 6. Dice — open or secret
 
 Use the **Dice** panel:
 
-- Type a formula (`1d20`, `2d6+3`, `1d20+5`) or tap a quick die, then **Roll**.
+- Click a die (**d4 … d100**) to roll it straight away, or type a formula (`2d6+3`,
+  `1d20+5`) and press **Roll** / Enter.
+- The newest roll is shown large; a natural 20 is green and a natural 1 is red.
 - **Public** rolls appear in the shared log everyone sees.
-- The **🤫 (silent)** button rolls privately — only you see the result. Players can
-  roll privately too; their secret rolls come to you but not to the rest of the table.
+- Turn on **🤫 Secret** to roll privately — only you see the result. Players can roll
+  secretly too; their secret rolls come to you but not to the rest of the table.
 
 ---
 
-## 6. Handouts from the gallery
+## 7. Showing images
 
-- Upload character art, item cards, or reveal images to the **Gallery**.
-- Click **Show** on an image to **push it to your players** — their view can switch
-  to the handout. Click again to stop showing it and send them back to the map.
+- Drop pictures (character art, letters, item cards) into the **Images** tab.
+- Click **Show** to put one on every player's screen. The top bar then reads
+  **Players see 🖼 …** — click **Back to map** (or **Showing**) to send them back.
 
 ---
 
-## 7. Notes
+## 8. Notes
 
-Open the **Notes** panel (left sidebar) and click **＋ New note**, or click any note to
+Open the **Notes** tab and click **＋ New note**, or click any note to
 read and edit it. Each note is either **🔒 DM-only** or a **👁 player handout** — flip it
-with one click in the editor, per note. DM-only notes (tactics, the villain's plan,
+with one click in the editor, per note. Deleting a note can be undone. DM-only notes (tactics, the villain's plan,
 read-aloud text) never reach players; player handouts show up under the **Notes** button
 in their view. Imported adventures — like the included one-shot — carry all their notes,
 so everything you need to run them is right here.
 
 ---
 
-## 8. Share the table with players
+## 9. Invite your players
 
-- Open the share-link control and **create a share link**. You get a URL like
-  `https://your-server/play/<token>`.
-- Send it to your players. They open it — **no account, no install** — and land in
-  the player view, seeing only the revealed map, visible tokens, and whatever you're
-  showing.
-- You can give **one link for the whole table** or per-player links, add an optional
-  **password** or **expiry**, and **revoke** a link at any time to cut access.
+- Click **Invite players** (or press **I**) and then **Copy**. The link looks like
+  `https://your-server/play/<token>`; the same link stays valid until you replace it.
+- Send it to your players. They open it — **no account, no install** — and land in the
+  player view, seeing only the revealed map, visible tokens, and whatever you're showing.
+- **Replace link…** stops the old link working (anyone using it is disconnected) and
+  gives you a new one.
 
 ### Players pick their characters
 
 You don't need a separate link per player. Send everyone the **same table link**; when
 they open it, each player chooses a character from a picker. Taken characters show as
-unavailable, so two people can't grab the same one. The **Characters** panel (right
-sidebar) shows who has claimed what — hit **Reset** next to a character to free it if
-someone picked the wrong one or a player drops out. Any **player**-type creature you
+unavailable, so two people can't grab the same one. **At the table** (right side)
+shows each character, who claimed it and whether they're online — hover a character and
+click **Free** if someone picked the wrong one or a player drops out. Any **player**-type creature you
 place on the map shows up here automatically; the included one-shot ships with its four
 pre-gens ready to claim.
 
 See the [player guide](player-guide.md) for what your players will see.
 
-## 9. Take your game anywhere (export / import)
+## 10. Take your game anywhere (export / import)
 
 A whole campaign — maps, fog, tokens, your creature library (hidden stats and all),
 notes, and gallery — can travel as a single `.zip` **bundle**.
 
 - **Export:** on the Campaigns page, click **⬇ Export** on a campaign. Your browser
   downloads `that-campaign.gtbundle.zip`.
-- **Import:** click **⬆ Import bundle** and pick a `.zip`. It comes in as a brand-new
+- **Import:** click **⬆ Import bundle** and pick a `.zip` — or just drop the `.zip`
+  anywhere on the Campaigns page. It comes in as a brand-new
   campaign you own — nothing else in your account is touched. Create fresh share links
   afterwards (links and live-session data don't travel in a bundle).
 
 This is how you prep at home and run at the table: build it on your home server,
 export, and import on the laptop at game night.
 
-**Try the included one-shot:** import `content/adventures/the-sunless-shrine.zip` from
-the repo for a complete, ready-to-run adventure. You can also **hand-author** a bundle
+**Try the included one-shot:** on the Campaigns page click **Add The Sunless Shrine**
+(it downloads the bundle from GitHub), or import `content/adventures/the-sunless-shrine.zip`
+from the repo yourself, for a complete, ready-to-run adventure. You can also **hand-author** a bundle
 (or edit that one) — the layout is documented in the [bundle format](BUNDLE_FORMAT.md).
 
 ---
@@ -152,16 +184,20 @@ the repo for a complete, ready-to-run adventure. You can also **hand-author** a 
 
 | I want to… | Do this |
 |---|---|
-| Change the scene players see | Click a different map |
-| Reveal part of the map | Fog tool → drag a rectangle |
-| Hide the whole map again | Reset fog |
-| Put a monster on the board | ＋ next to the creature |
-| Spring an ambush | Add it as a hidden token, then click to reveal |
-| Show players a picture | Gallery → Show |
-| Roll behind the screen | Dice → 🤫 |
-| Let players in | Create a share link, send the URL |
-| Let players run their own PCs | Share the link; they pick a character from the picker |
-| Free a character a player grabbed | Characters panel → Reset |
-| Kick everyone off a link | Revoke the share link |
+| Change the scene players see | Maps tab → click a map |
+| Reveal part of the map | **R**, then drag a rectangle |
+| Hide part of it again | **C**, then drag a rectangle |
+| Hide the whole map again | **R** or **C** → **Cover all** |
+| Take back a fog change | **Ctrl+Z** |
+| Put a monster on the board | Drag it from the Creatures tab onto the map |
+| Spring an ambush | Select the token → **H** to hide; **H** again to reveal |
+| Remove a token | Select it → **Del** (undo with **Ctrl+Z**) |
+| Show players a picture | Images tab → **Show** |
+| Roll behind the screen | Dice → **🤫 Secret**, then roll |
+| Let players in | **Invite players** → **Copy**, send the link |
+| Let players run their own PCs | Send the link; they pick a character when they arrive |
+| Free a character a player grabbed | At the table → hover the character → **Free** |
+| Kick everyone off the link | Invite players → **Replace link…** |
 | Back up / move a campaign | ⬇ Export it as a `.zip` |
-| Load a campaign or adventure | ⬆ Import bundle → pick the `.zip` |
+| Load a campaign or adventure | ⬆ Import bundle, or drop the `.zip` on the Campaigns page |
+| See every shortcut | **?** |

@@ -3,16 +3,20 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BestiaryBrowser from "../../../components/BestiaryBrowser";
 import CreatureEditor from "../../../components/CreatureEditor";
-import NotesEditor from "../../../components/NotesEditor";
 import DicePanel from "../../../components/DicePanel";
-import { api, getToken } from "../../../lib/api";
-import type { Campaign, Creature, DiceRoll, GalleryImage, GameMap, Note, Seat, Token, Viewer } from "../../../lib/types";
+import NotesEditor from "../../../components/NotesEditor";
+import { snapToGrid, type CanvasTool } from "../../../components/TableCanvas";
+import { ConnectionDot, Logo, ShortcutSheet, friendlyError, isTyping, useUI } from "../../../components/ui";
+import { ApiError, api, getToken, mediaUrl } from "../../../lib/api";
+import type { Campaign, Creature, DiceRoll, FogShape, GalleryImage, GameMap, Note, Seat, Token, Viewer } from "../../../lib/types";
 import { dmSocketUrl, useWS, type WSMessage } from "../../../lib/useWS";
 
 const TableCanvas = dynamic(() => import("../../../components/TableCanvas"), { ssr: false });
+
+const CREATURE_MIME = "application/x-gametable-creature";
 
 function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   const i = list.findIndex((x) => x.id === item.id);
@@ -25,45 +29,134 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
 function readImageSize(file: File): Promise<{ w: number; h: number }> {
   return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      resolve({ w: img.naturalWidth, h: img.naturalHeight });
+      URL.revokeObjectURL(url);
+    };
     img.onerror = () => resolve({ w: 0, h: 0 });
-    img.src = URL.createObjectURL(file);
+    img.src = url;
   });
 }
+
+const baseName = (f: File) => f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "Untitled";
+
+type LibTab = "creatures" | "maps" | "images" | "notes";
+interface UndoEntry {
+  label: string;
+  run: () => Promise<void>;
+}
+
+const SHORTCUTS = [
+  {
+    title: "Tools",
+    keys: [
+      ["V", "Select & move"],
+      ["R", "Reveal fog"],
+      ["C", "Cover with fog"],
+      ["Esc", "Back to Select / deselect"],
+    ] as [string, string][],
+  },
+  {
+    title: "Selected token",
+    keys: [
+      ["H", "Hide / show to players"],
+      ["Del", "Remove from map"],
+      ["E", "Edit creature"],
+      ["[ ]", "Smaller / bigger"],
+    ] as [string, string][],
+  },
+  {
+    title: "Map",
+    keys: [
+      ["Drag", "Pan (empty space)"],
+      ["Wheel", "Zoom"],
+      ["+ −", "Zoom in / out"],
+      ["0", "Fit map"],
+      ["Alt", "Drag without grid snap"],
+    ] as [string, string][],
+  },
+  {
+    title: "General",
+    keys: [
+      ["Ctrl Z", "Undo"],
+      ["I", "Invite players"],
+      ["?", "This sheet"],
+    ] as [string, string][],
+  },
+];
 
 export default function DMSessionPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const campaignId = params.id;
+  const { toast, confirm } = useUI();
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [maps, setMaps] = useState<GameMap[]>([]);
   const [activeMap, setActiveMap] = useState<GameMap | null>(null);
   const [tokens, setTokens] = useState<Token[]>([]);
   const [creatures, setCreatures] = useState<Creature[]>([]);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
-  const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [rolls, setRolls] = useState<DiceRoll[]>([]);
   const [seats, setSeats] = useState<Seat[]>([]);
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
-  const [fogMode, setFogMode] = useState(false);
-  const [editingCreature, setEditingCreature] = useState<Creature | null>(null);
-  const [showBestiary, setShowBestiary] = useState(false);
   const [viewers, setViewers] = useState<Viewer[]>([]);
 
+  const [tab, setTab] = useState<LibTab>("creatures");
+  const [tool, setTool] = useState<CanvasTool>("select");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editingCreature, setEditingCreature] = useState<Creature | null>(null);
+  const [editingNote, setEditingNote] = useState<Note | null>(null);
+  const [showBestiary, setShowBestiary] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [showKeys, setShowKeys] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+
   const creatureById = useMemo(() => new Map(creatures.map((c) => [c.id, c])), [creatures]);
+  const selected = tokens.find((t) => t.id === selectedId) ?? null;
+  const sharedImage = gallery.find((g) => g.is_shared) ?? null;
   const jwt = getToken();
 
-  // Live sync.
+  // ---------------------------------------------------------------- undo ---
+  const undoStack = useRef<UndoEntry[]>([]);
+  const pushUndo = useCallback(
+    (label: string, run: () => Promise<void>, message?: string) => {
+      const entry = { label, run };
+      undoStack.current = [...undoStack.current.slice(-49), entry];
+      toast(message ?? label, {
+        action: {
+          label: "Undo",
+          run: () => {
+            undoStack.current = undoStack.current.filter((e) => e !== entry);
+            entry.run().catch((err) => toast(friendlyError(err, "Couldn't undo."), { kind: "error" }));
+          },
+        },
+      });
+    },
+    [toast],
+  );
+  const undo = useCallback(async () => {
+    const entry = undoStack.current.pop();
+    if (!entry) {
+      toast("Nothing to undo");
+      return;
+    }
+    try {
+      await entry.run();
+      toast(`Undone · ${entry.label}`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't undo."), { kind: "error" });
+    }
+  }, [toast]);
+
+  // ----------------------------------------------------------- live sync ---
+  const activeMapId = useRef<string | null>(null);
+  activeMapId.current = activeMap?.id ?? null;
+
   const onMessage = useCallback((msg: WSMessage) => {
     switch (msg.type) {
-      case "state":
-        if (msg.map) {
-          setActiveMap(msg.map as GameMap);
-          setTokens((msg.tokens as Token[]) ?? []);
-        }
-        break;
       case "presence":
         setViewers((msg.viewers as Viewer[]) ?? []);
         break;
@@ -73,10 +166,7 @@ export default function DMSessionPage() {
       case "token_upsert":
       case "token_move": {
         const t = msg.token as Token;
-        setActiveMap((m) => {
-          if (m && (!t.map_id || t.map_id === m.id)) setTokens((prev) => upsert(prev, t));
-          return m;
-        });
+        if (!t.map_id || t.map_id === activeMapId.current) setTokens((prev) => upsert(prev, t));
         break;
       }
       case "token_delete":
@@ -90,262 +180,652 @@ export default function DMSessionPage() {
         break;
     }
   }, []);
-  useWS(jwt ? dmSocketUrl(campaignId, jwt) : null, onMessage);
+  const { status } = useWS(jwt ? dmSocketUrl(campaignId, jwt) : null, onMessage);
 
-  // Initial load.
-  useEffect(() => {
+  // -------------------------------------------------------- initial load ---
+  const load = useCallback(async () => {
     if (!getToken()) {
       router.push("/login");
       return;
     }
-    (async () => {
-      try {
-        const [c, ms, cr, gal, nts, sts, dice] = await Promise.all([
-          api.getCampaign(campaignId),
-          api.listMaps(campaignId),
-          api.listCreatures(campaignId),
-          api.listGallery(campaignId),
-          api.listNotes(campaignId),
-          api.listSeats(campaignId),
-          api.dmDiceLog(campaignId),
-        ]);
-        setCampaign(c);
-        setMaps(ms);
-        setCreatures(cr);
-        setGallery(gal);
-        setNotes(nts);
-        setSeats(sts);
-        setRolls(dice);
-        const am = ms.find((m) => m.id === c.active_map_id) ?? null;
-        if (am) await selectMap(am);
-      } catch {
-        router.push("/campaigns");
+    setLoadError(null);
+    try {
+      const [c, ms, cr, gal, nts, sts, dice] = await Promise.all([
+        api.getCampaign(campaignId),
+        api.listMaps(campaignId),
+        api.listCreatures(campaignId),
+        api.listGallery(campaignId),
+        api.listNotes(campaignId),
+        api.listSeats(campaignId),
+        api.dmDiceLog(campaignId),
+      ]);
+      setCampaign(c);
+      setMaps(ms);
+      setCreatures(cr);
+      setGallery(gal);
+      setNotes(nts);
+      setSeats(sts);
+      setRolls(dice);
+      const am = ms.find((m) => m.id === c.active_map_id) ?? null;
+      if (am) {
+        setActiveMap(am);
+        setTokens(await api.listTokens(am.id));
+      } else {
+        setTab("maps");
       }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [campaignId]);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) router.push("/login");
+      else if (err instanceof ApiError && err.status === 404) {
+        toast("That campaign doesn't exist, or isn't yours.", { kind: "error" });
+        router.push("/campaigns");
+      } else setLoadError(friendlyError(err, "Couldn't open this campaign."));
+    }
+  }, [campaignId, router, toast]);
 
-  async function selectMap(m: GameMap) {
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // ---------------------------------------------------------------- maps ---
+  async function selectMap(m: GameMap, announce = true) {
+    if (m.id === activeMap?.id) return;
+    setSelectedId(null);
     setActiveMap(m);
-    setTokens(await api.listTokens(m.id));
-    const c = await api.updateCampaign(campaignId, { active_map_id: m.id });
-    setCampaign(c);
-  }
-
-  async function onUploadMap(file: File) {
-    const { w, h } = await readImageSize(file);
-    const m = await api.uploadMap(campaignId, file.name.replace(/\.[^.]+$/, ""), file, w, h);
-    setMaps((prev) => [...prev, m]);
-    if (!activeMap) await selectMap(m);
-  }
-
-  async function addToken(cr: Creature) {
-    if (!activeMap) return;
-    const t = await api.createToken(activeMap.id, {
-      creature_id: cr.id,
-      label: cr.name,
-      x: (activeMap.width || 600) / 2,
-      y: (activeMap.height || 600) / 2,
-      size: 1,
-      color: "#6b7bd6",
-    });
-    setTokens((prev) => upsert(prev, t));
-  }
-
-  async function onTokenMove(id: string, x: number, y: number) {
-    setTokens((prev) => prev.map((t) => (t.id === id ? { ...t, x, y } : t)));
-    await api.updateToken(id, { x, y });
-  }
-
-  async function toggleHidden(t: Token) {
-    const upd = await api.updateToken(t.id, { hidden_from_players: !t.hidden_from_players });
-    setTokens((prev) => upsert(prev, upd));
-  }
-
-  async function onFogRect(x: number, y: number, w: number, h: number) {
-    if (!activeMap || w < 2 || h < 2) return;
-    const m = await api.fog(activeMap.id, "reveal", { type: "rect", x, y, w, h });
-    setActiveMap(m);
-  }
-
-  async function resetFog() {
-    if (!activeMap) return;
-    setActiveMap(await api.fog(activeMap.id, "reset"));
-  }
-
-  async function makeShareLink() {
-    const link = await api.createShareLink(campaignId, "Table link");
-    setShareUrl(`${window.location.origin}/play/${link.token}`);
-  }
-
-  async function resetSeat(seat: Seat) {
-    const upd = await api.resetSeat(campaignId, seat.id);
-    setSeats((prev) => prev.map((s) => (s.id === upd.id ? upd : s)));
-  }
-
-  async function addNote() {
-    const note = await api.createNote(campaignId, { title: "New note", body: "", visibility: "hidden" });
-    setNotes((prev) => [...prev, note]);
-    setEditingNote(note);
-  }
-
-  async function pushImage(img: GalleryImage) {
-    if (img.is_shared) {
-      await api.unshareImage(campaignId, img.id);
-      setGallery((prev) => prev.map((g) => ({ ...g, is_shared: false })));
-    } else {
-      await api.shareImage(campaignId, img.id);
-      setGallery((prev) => prev.map((g) => ({ ...g, is_shared: g.id === img.id })));
+    try {
+      setTokens(await api.listTokens(m.id));
+      setCampaign(await api.updateCampaign(campaignId, { active_map_id: m.id }));
+      if (announce) toast(`Players now see · ${m.name}`, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't switch maps."), { kind: "error" });
     }
   }
 
-  if (!campaign) return <main style={{ padding: 40 }}>Loading…</main>;
+  async function uploadMap(file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast(`“${file.name}” isn't an image — maps can be PNG, JPG or WebP.`, { kind: "error" });
+      return;
+    }
+    setBusy("map");
+    try {
+      const { w, h } = await readImageSize(file);
+      const m = await api.uploadMap(campaignId, baseName(file), file, w, h);
+      setMaps((prev) => [...prev, m]);
+      if (!activeMap) {
+        await selectMap(m, false);
+        toast(`Map added · ${m.name} — players see it, all under fog. Press R to reveal.`, { kind: "ok", ms: 6000 });
+        setTab("creatures");
+      } else {
+        toast(`Map added · ${m.name}`, { kind: "ok", action: { label: "Show it now", run: () => selectMap(m) } });
+      }
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't upload the map."), { kind: "error" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function deleteMap(m: GameMap) {
+    const ok = await confirm({
+      title: `Delete map “${m.name}”?`,
+      body: "The map image, its fog and every token on it are removed for good.",
+      confirmLabel: "Delete map",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.deleteMap(m.id);
+      setMaps((prev) => prev.filter((x) => x.id !== m.id));
+      if (activeMap?.id === m.id) {
+        setActiveMap(null);
+        setTokens([]);
+      }
+      toast(`Deleted map · ${m.name}`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't delete the map."), { kind: "error" });
+    }
+  }
+
+  // -------------------------------------------------------------- tokens ---
+  async function placeCreature(cr: Creature, at?: { x: number; y: number }) {
+    if (!activeMap) {
+      toast("Open a map first — then drag creatures onto it.", { kind: "error" });
+      return;
+    }
+    const raw = at ?? { x: (activeMap.width || 600) / 2, y: (activeMap.height || 600) / 2 };
+    const p = snapToGrid(activeMap, 1, raw.x, raw.y);
+    try {
+      const t = await api.createToken(activeMap.id, {
+        creature_id: cr.id,
+        label: cr.name,
+        x: p.x,
+        y: p.y,
+        size: 1,
+        color: cr.type === "player" ? "#3f7a5a" : cr.type === "npc" ? "#4b5bb5" : "#7a3b3b",
+      });
+      setTokens((prev) => upsert(prev, t));
+      setSelectedId(t.id);
+      setTool("select");
+      toast(`Placed ${cr.name}${cr.type === "player" ? " — players can now pick this character" : ""}`, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't place the token."), { kind: "error" });
+    }
+  }
+
+  async function onTokenMove(id: string, x: number, y: number) {
+    const before = tokens.find((t) => t.id === id);
+    setTokens((prev) => prev.map((t) => (t.id === id ? { ...t, x, y } : t)));
+    try {
+      await api.updateToken(id, { x, y });
+      if (before) {
+        undoStack.current = [
+          ...undoStack.current.slice(-49),
+          {
+            label: `Move ${before.label || "token"}`,
+            run: async () => {
+              setTokens((prev) => prev.map((t) => (t.id === id ? { ...t, x: before.x, y: before.y } : t)));
+              await api.updateToken(id, { x: before.x, y: before.y });
+            },
+          },
+        ];
+      }
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't move the token."), { kind: "error" });
+      if (before) setTokens((prev) => upsert(prev, before));
+    }
+  }
+
+  async function toggleHidden(t: Token) {
+    const next = !t.hidden_from_players;
+    try {
+      const upd = await api.updateToken(t.id, { hidden_from_players: next });
+      setTokens((prev) => upsert(prev, upd));
+      pushUndo(
+        next ? `Hide ${t.label}` : `Show ${t.label}`,
+        async () => {
+          const back = await api.updateToken(t.id, { hidden_from_players: !next });
+          setTokens((prev) => upsert(prev, back));
+        },
+        next ? `Hidden from players · ${t.label}` : `Visible to players · ${t.label}`,
+      );
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't change visibility."), { kind: "error" });
+    }
+  }
+
+  async function resizeToken(t: Token, delta: number) {
+    const size = Math.max(0.5, Math.min(6, (t.size || 1) + delta));
+    if (size === t.size) return;
+    const p = snapToGrid(activeMap, size, t.x, t.y);
+    setTokens((prev) => prev.map((x) => (x.id === t.id ? { ...x, size, ...p } : x)));
+    try {
+      await api.updateToken(t.id, { size, x: p.x, y: p.y });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't resize the token."), { kind: "error" });
+    }
+  }
+
+  async function removeToken(t: Token) {
+    if (!activeMap) return;
+    const mapId = activeMap.id;
+    try {
+      await api.deleteToken(t.id);
+      setTokens((prev) => prev.filter((x) => x.id !== t.id));
+      setSelectedId(null);
+      pushUndo(`Remove ${t.label || "token"}`, async () => {
+        const back = await api.createToken(mapId, {
+          creature_id: t.creature_id,
+          label: t.label,
+          x: t.x,
+          y: t.y,
+          size: t.size,
+          color: t.color,
+          hidden_from_players: t.hidden_from_players,
+        });
+        if (activeMapId.current === mapId) setTokens((prev) => upsert(prev, back));
+      }, `Removed ${t.label || "token"} from the map`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't remove the token."), { kind: "error" });
+    }
+  }
+
+  // ----------------------------------------------------------------- fog ---
+  async function changeFog(label: string, op: () => Promise<GameMap>) {
+    if (!activeMap) return;
+    const mapId = activeMap.id;
+    const before: FogShape[] = activeMap.fog?.revealed ?? [];
+    try {
+      const m = await op();
+      setActiveMap((cur) => (cur && cur.id === m.id ? { ...cur, fog: m.fog } : cur));
+      pushUndo(label, async () => {
+        const back = await api.fogSet(mapId, before);
+        setActiveMap((cur) => (cur && cur.id === back.id ? { ...cur, fog: back.fog } : cur));
+      });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't change the fog."), { kind: "error" });
+    }
+  }
+
+  function onFogRect(op: "reveal" | "hide", x: number, y: number, w: number, h: number) {
+    if (!activeMap || w < 3 || h < 3) return;
+    changeFog(op === "reveal" ? "Revealed an area" : "Covered an area", () =>
+      api.fog(activeMap.id, op, { type: "rect", x, y, w, h }),
+    );
+  }
+  const coverAll = () => activeMap && changeFog("Covered the whole map", () => api.fog(activeMap.id, "reset"));
+  const revealAll = () =>
+    activeMap &&
+    changeFog("Revealed the whole map", () =>
+      api.fogSet(activeMap.id, [{ type: "rect", x: 0, y: 0, w: activeMap.width || 10000, h: activeMap.height || 10000 }]),
+    );
+
+  // ------------------------------------------------------ gallery & notes ---
+  async function uploadImage(file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast(`“${file.name}” isn't an image.`, { kind: "error" });
+      return;
+    }
+    setBusy("image");
+    try {
+      const img = await api.uploadGallery(campaignId, baseName(file), file);
+      setGallery((p) => [img, ...p]);
+      toast(`Image added · ${img.name}`, { kind: "ok", action: { label: "Show to players", run: () => toggleShowImage(img) } });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't upload the image."), { kind: "error" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleShowImage(img: GalleryImage) {
+    try {
+      if (img.is_shared) {
+        await api.unshareImage(campaignId, img.id);
+        setGallery((prev) => prev.map((g) => ({ ...g, is_shared: false })));
+        toast("Players are back on the map", { kind: "ok" });
+      } else {
+        await api.shareImage(campaignId, img.id);
+        setGallery((prev) => prev.map((g) => ({ ...g, is_shared: g.id === img.id })));
+        toast(`Showing to players · ${img.name}`, { kind: "ok" });
+      }
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't change what players see."), { kind: "error" });
+    }
+  }
+
+  async function deleteImage(img: GalleryImage) {
+    const ok = await confirm({ title: `Delete “${img.name}”?`, body: "The image is removed for good.", confirmLabel: "Delete image", danger: true });
+    if (!ok) return;
+    try {
+      await api.deleteGallery(campaignId, img.id);
+      setGallery((prev) => prev.filter((g) => g.id !== img.id));
+      toast(`Deleted · ${img.name}`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't delete the image."), { kind: "error" });
+    }
+  }
+
+  async function addNote() {
+    try {
+      const note = await api.createNote(campaignId, { title: "New note", body: "", visibility: "hidden" });
+      setNotes((prev) => [...prev, note]);
+      setEditingNote(note);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't create a note."), { kind: "error" });
+    }
+  }
+
+  async function deleteNote(n: Note) {
+    try {
+      await api.deleteNote(campaignId, n.id);
+      setNotes((prev) => prev.filter((x) => x.id !== n.id));
+      pushUndo(`Delete note “${n.title}”`, async () => {
+        const back = await api.createNote(campaignId, { title: n.title, body: n.body, visibility: n.visibility ?? "hidden" });
+        setNotes((prev) => [...prev, back]);
+      }, `Deleted note · ${n.title}`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't delete the note."), { kind: "error" });
+    }
+  }
+
+  async function deleteCreature(c: Creature) {
+    try {
+      await api.deleteCreature(c.id);
+      setCreatures((prev) => prev.filter((x) => x.id !== c.id));
+      setTokens((prev) => prev.map((t) => (t.creature_id === c.id ? { ...t, creature_id: null } : t)));
+      toast(`Deleted · ${c.name}`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't delete the creature."), { kind: "error" });
+    }
+  }
+
+  async function resetSeat(seat: Seat) {
+    try {
+      const upd = await api.resetSeat(campaignId, seat.id);
+      setSeats((prev) => prev.map((s) => (s.id === upd.id ? upd : s)));
+      toast(`${seat.name} is free to pick again`, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't free that character."), { kind: "error" });
+    }
+  }
+
+  async function quickCreature(name: string) {
+    try {
+      const c = await api.createCreature(campaignId, { name, type: "creature", visibility: "campaign_public" });
+      setCreatures((p) => [...p, c]);
+      toast(`Created ${c.name} — drag it onto the map, or click to add stats & art`, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't create the creature."), { kind: "error" });
+    }
+  }
+
+  // ------------------------------------------------------------ keyboard ---
+  const keyState = useRef({ selected, tool, editingCreature, editingNote, showBestiary, showInvite, showKeys });
+  keyState.current = { selected, tool, editingCreature, editingNote, showBestiary, showInvite, showKeys };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = keyState.current;
+      if (isTyping(e) || s.editingCreature || s.editingNote || s.showBestiary || s.showKeys) return;
+      const k = e.key;
+      if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") {
+        e.preventDefault();
+        undo();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (k === "?") setShowKeys(true);
+      else if (k === "v" || k === "V") setTool("select");
+      else if (k === "r" || k === "R") {
+        setTool("reveal");
+        setSelectedId(null);
+      } else if (k === "c" || k === "C") {
+        setTool("cover");
+        setSelectedId(null);
+      } else if (k === "i" || k === "I") setShowInvite(true);
+      else if (k === "Escape") {
+        if (s.showInvite) setShowInvite(false);
+        else if (s.selected) setSelectedId(null);
+        else setTool("select");
+      } else if (s.selected && (k === "h" || k === "H")) toggleHidden(s.selected);
+      else if (s.selected && (k === "Delete" || k === "Backspace")) removeToken(s.selected);
+      else if (s.selected && (k === "e" || k === "E")) {
+        const cr = s.selected.creature_id ? creatureById.get(s.selected.creature_id) : null;
+        if (cr) setEditingCreature(cr);
+      } else if (s.selected && k === "[") resizeToken(s.selected, -0.5);
+      else if (s.selected && k === "]") resizeToken(s.selected, 0.5);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // -------------------------------------------------------------- render ---
+  if (loadError)
+    return (
+      <main className="empty" style={{ height: "100vh" }}>
+        <p className="empty-title">Couldn&apos;t open this campaign</p>
+        <span>{loadError}</span>
+        <div style={{ display: "flex", gap: 8 }}>
+          <Link href="/campaigns" className="btn">← Campaigns</Link>
+          <button className="btn btn-primary" onClick={load}>Try again</button>
+        </div>
+      </main>
+    );
+  if (!campaign) return <main className="empty" style={{ height: "100vh" }}>Opening campaign…</main>;
+
+  const playersOnline = viewers.filter((v) => !v.is_dm).length;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "240px 1fr 300px", height: "100vh" }}>
-      {/* Left: maps, creatures, gallery */}
-      <aside style={side}>
-        <Link href="/campaigns" style={{ color: "#7aa2ff", fontSize: 13 }}>← Campaigns</Link>
-        <h2 style={{ fontSize: 18, margin: "8px 0" }}>{campaign.name}</h2>
+    <div style={{ display: "grid", gridTemplateRows: "52px 1fr", height: "100vh", overflow: "hidden" }}>
+      {/* ----------------------------------------------------------- top bar */}
+      <header style={topbar}>
+        <Link href="/campaigns" className="icon-btn" title="All campaigns" aria-label="All campaigns">←</Link>
+        <Logo size={24} />
+        <h1 className="ellipsis" style={{ fontSize: 16, margin: 0, maxWidth: 260 }} title={campaign.name}>{campaign.name}</h1>
 
-        <Section title="Maps">
-          <FileButton label="＋ Upload map" accept="image/*" onFile={onUploadMap} />
-          {maps.map((m) => (
-            <button key={m.id} onClick={() => selectMap(m)} style={{ ...rowBtn, fontWeight: activeMap?.id === m.id ? 700 : 400 }}>
-              {m.name}
-            </button>
-          ))}
-        </Section>
-
-        <Section title="Creatures">
-          <CreatureCreator campaignId={campaignId} onCreated={(c) => setCreatures((p) => [...p, c])} />
-          <button onClick={() => setShowBestiary(true)} style={{ ...rowBtn, cursor: "pointer", justifyContent: "center" }}>
-            📚 Browse bestiary
-          </button>
-          {creatures.map((cr) => (
-            <div key={cr.id} style={rowBtn}>
-              <span
-                onClick={() => setEditingCreature(cr)}
-                style={{ cursor: "pointer", flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}
-                title="Edit stats & images"
-              >
-                {cr.token_image_path ? "🖼 " : ""}{cr.name}
-                {cr.visibility === "hidden" && <span title="DM-only" style={{ opacity: 0.6 }}> 🔒</span>}
-              </span>
-              <button onClick={() => addToken(cr)} disabled={!activeMap} style={miniBtn} title="Place on map">
-                ＋
-              </button>
-            </div>
-          ))}
-        </Section>
-
-        <Section title="Gallery">
-          <FileButton
-            label="＋ Upload image"
-            accept="image/*"
-            onFile={async (f) => {
-              const img = await api.uploadGallery(campaignId, f.name, f);
-              setGallery((p) => [img, ...p]);
-            }}
-          />
-          {gallery.map((g) => (
-            <div key={g.id} style={rowBtn}>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{g.name}</span>
-              <button onClick={() => pushImage(g)} style={{ ...miniBtn, background: g.is_shared ? "#3b5bdb" : "#232838" }}>
-                {g.is_shared ? "Showing" : "Show"}
-              </button>
-            </div>
-          ))}
-        </Section>
-
-        <Section title="Notes">
-          <button onClick={addNote} style={{ ...rowBtn, cursor: "pointer", justifyContent: "center" }}>＋ New note</button>
-          {notes.map((n) => (
-            <div key={n.id} style={rowBtn} onClick={() => setEditingNote(n)} title="Read / edit">
-              <span style={{ cursor: "pointer", flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>
-                {n.visibility === "public" ? "👁 " : "🔒 "}{n.title}
-              </span>
-            </div>
-          ))}
-          {notes.length === 0 && <div style={{ color: "#6b7280", fontSize: 12 }}>No notes yet.</div>}
-        </Section>
-      </aside>
-
-      {/* Center: canvas + toolbar */}
-      <main style={{ position: "relative", background: "#0c0e14" }}>
-        <div style={toolbar}>
-          <button onClick={() => setFogMode((v) => !v)} style={{ ...toolBtn, background: fogMode ? "#3b5bdb" : "#232838" }}>
-            {fogMode ? "Fog: reveal (drag)" : "Fog tool"}
-          </button>
-          <button onClick={resetFog} style={toolBtn}>Reset fog</button>
-          <button onClick={makeShareLink} style={toolBtn}>Share link</button>
-          {shareUrl && (
-            <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <input readOnly value={shareUrl} style={{ ...toolInput, width: 260 }} onFocus={(e) => e.target.select()} />
-              <button style={toolBtn} onClick={() => navigator.clipboard?.writeText(shareUrl)}>Copy</button>
-            </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: 14, minWidth: 0 }} className="small">
+          <span className="faint">Players see</span>
+          {sharedImage ? (
+            <>
+              <span className="badge badge-accent ellipsis" style={{ maxWidth: 200 }}>🖼 {sharedImage.name}</span>
+              <button className="btn btn-sm" onClick={() => toggleShowImage(sharedImage)} title="Stop showing the image">Back to map</button>
+            </>
+          ) : activeMap ? (
+            <span className="badge badge-ok ellipsis" style={{ maxWidth: 220 }}>🗺 {activeMap.name}</span>
+          ) : (
+            <span className="badge">nothing yet</span>
           )}
         </div>
-        {activeMap ? (
-          <TableCanvas
-            map={activeMap}
-            tokens={tokens}
-            isDM
-            fogMode={fogMode}
-            tokenImage={(t) => (t.creature_id ? creatureById.get(t.creature_id)?.token_image_path ?? null : null)}
-            canMoveToken={() => !fogMode}
-            onTokenMove={onTokenMove}
-            onTokenClick={(t) => toggleHidden(t)}
-            onFogRect={onFogRect}
-          />
-        ) : (
-          <div style={{ display: "grid", placeItems: "center", height: "100%", color: "#6b7280" }}>
-            Upload a map to begin. Click a token to hide/reveal it from players.
-          </div>
-        )}
-      </main>
 
-      {/* Right: presence + dice */}
-      <aside style={side}>
-        <Section title={`At the table (${viewers.length})`}>
-          {viewers.length === 0 ? (
-            <div style={{ color: "#6b7280", fontSize: 13 }}>No one connected yet.</div>
-          ) : (
-            viewers.map((v, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: v.color, display: "inline-block" }} />
-                {v.name}
-                {v.is_dm && <span style={{ color: "#f0c060" }}> (DM)</span>}
-              </div>
-            ))
-          )}
-        </Section>
-        {seats.length > 0 && (
-          <Section title="Characters">
-            {seats.map((s) => (
-              <div key={s.id} style={{ ...rowBtn, cursor: "default" }}>
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: s.color, display: "inline-block" }} />
-                <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {s.name}
-                  {s.claimed && <span style={{ color: "#7fe0b0", fontSize: 12 }}> · {s.claimed_by || "taken"}</span>}
-                </span>
-                {s.claimed && (
-                  <button onClick={() => resetSeat(s)} style={miniBtn} title="Free this character">Reset</button>
-                )}
-              </div>
+        <div style={{ flex: 1 }} />
+        <ConnectionDot status={status} />
+        <span className="small muted" title="Players connected right now" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+          👥 {playersOnline}
+        </span>
+        <button className="icon-btn" title="Keyboard shortcuts (?)" onClick={() => setShowKeys(true)}>?</button>
+        <div style={{ position: "relative" }}>
+          <button className="btn btn-primary" onClick={() => setShowInvite((v) => !v)} title="Share the table link with your players (I)">
+            Invite players <span className="kbd">I</span>
+          </button>
+          {showInvite && <InvitePopover campaignId={campaignId} onClose={() => setShowInvite(false)} />}
+        </div>
+      </header>
+
+      <div style={{ display: "grid", gridTemplateColumns: "272px 1fr 292px", minHeight: 0 }}>
+        {/* ------------------------------------------------------- library */}
+        <aside style={{ ...side, borderRight: "1px solid var(--line)" }}>
+          <div className="tabs" role="tablist">
+            {([
+              ["creatures", "Creatures", creatures.length],
+              ["maps", "Maps", maps.length],
+              ["images", "Images", gallery.length],
+              ["notes", "Notes", notes.length],
+            ] as [LibTab, string, number][]).map(([k, label, n]) => (
+              <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "active" : ""}`} onClick={() => setTab(k)}>
+                {label} {n > 0 && <span className="count">{n}</span>}
+              </button>
             ))}
-            <p style={{ color: "#6b7280", fontSize: 12 }}>
-              Players pick a character from the share link. Drop a player-type creature on the map to add one.
-            </p>
-          </Section>
-        )}
-        <Section title="Dice">
-          <DicePanel rolls={rolls} onRoll={(f, v) => api.dmRoll(campaignId, f, v)} />
-        </Section>
-        <p style={{ color: "#6b7280", fontSize: 12 }}>
-          Private (🤫) rolls are shown only to you. Click a token on the map to toggle it hidden from players.
-        </p>
-      </aside>
+          </div>
+
+          <div style={{ flex: 1, overflowY: "auto", margin: "10px -4px 0", padding: "0 4px" }}>
+            {tab === "creatures" && (
+              <>
+                <QuickAdd placeholder="New creature name…" onAdd={quickCreature} />
+                <button className="btn btn-ghost btn-sm btn-block" style={{ margin: "6px 0 8px", justifyContent: "flex-start" }} onClick={() => setShowBestiary(true)}>
+                  📚 Browse the shared bestiary
+                </button>
+                {creatures.length === 0 ? (
+                  <p className="faint small" style={{ padding: "8px 4px" }}>
+                    No creatures yet. Type a name above, or copy one from the bestiary. Then drag it onto the map.
+                  </p>
+                ) : (
+                  <>
+                    {activeMap && <p className="faint" style={{ fontSize: 11.5, margin: "0 4px 6px" }}>Drag onto the map to place · click to edit</p>}
+                    {creatures.map((cr) => (
+                      <div
+                        key={cr.id}
+                        className="row"
+                        draggable={!!activeMap}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData(CREATURE_MIME, cr.id);
+                          e.dataTransfer.effectAllowed = "copy";
+                        }}
+                        onClick={() => setEditingCreature(cr)}
+                        title={`${cr.name} — click to edit, drag onto the map to place`}
+                      >
+                        {cr.token_image_path ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={mediaUrl(cr.token_image_path) ?? ""} alt="" className="thumb" draggable={false} />
+                        ) : (
+                          <span className="thumb">{cr.name.slice(0, 1)}</span>
+                        )}
+                        <span className="ellipsis" style={{ flex: 1 }}>{cr.name}</span>
+                        {cr.type === "player" && <span className="badge badge-ok" title="Player character — players can claim it">PC</span>}
+                        {cr.type === "npc" && <span className="badge">NPC</span>}
+                        {cr.visibility === "hidden" && <span title="DM only — players can't open its info">🔒</span>}
+                        <span className="row-actions">
+                          <button
+                            className="icon-btn"
+                            title={activeMap ? "Place in the middle of the map" : "Open a map first"}
+                            disabled={!activeMap}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              placeCreature(cr);
+                            }}
+                          >
+                            ＋
+                          </button>
+                        </span>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+
+            {tab === "maps" && (
+              <>
+                <DropTarget label={busy === "map" ? "Uploading map…" : "Drop a map image, or click to choose"} accept="image/*" onFile={uploadMap} big={maps.length === 0} />
+                {maps.length === 0 && <p className="faint small" style={{ padding: "8px 4px" }}>Any battle map image works. Players see it under fog until you reveal areas.</p>}
+                {maps.map((m) => (
+                  <div key={m.id} className={`row ${activeMap?.id === m.id ? "selected" : ""}`} onClick={() => selectMap(m)} title={activeMap?.id === m.id ? "On the table now" : "Put this map on the table"}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={mediaUrl(m.image_path) ?? ""} alt="" className="thumb thumb-sq" style={{ width: 44, height: 30 }} draggable={false} />
+                    <span className="ellipsis" style={{ flex: 1 }}>{m.name}</span>
+                    {activeMap?.id === m.id ? <span className="badge badge-ok">On table</span> : null}
+                    <span className="row-actions">
+                      <button className="icon-btn" title="Delete map" onClick={(e) => { e.stopPropagation(); deleteMap(m); }}>🗑</button>
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {tab === "images" && (
+              <>
+                <DropTarget label={busy === "image" ? "Uploading…" : "Drop a handout image, or click to choose"} accept="image/*" onFile={uploadImage} big={gallery.length === 0} />
+                {gallery.length === 0 && <p className="faint small" style={{ padding: "8px 4px" }}>Letters, portraits, puzzles — show one to every player with a click.</p>}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
+                  {gallery.map((g) => (
+                    <div key={g.id} className="card" style={{ overflow: "hidden", borderColor: g.is_shared ? "var(--accent)" : undefined, position: "relative" }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={mediaUrl(g.image_path) ?? ""} alt={g.name} style={{ width: "100%", height: 82, objectFit: "cover", display: "block" }} />
+                      <div style={{ padding: "6px 8px", display: "flex", flexDirection: "column", gap: 6 }}>
+                        <span className="ellipsis small" title={g.name}>{g.name}</span>
+                        <div style={{ display: "flex", gap: 4 }}>
+                          <button className={`btn btn-sm ${g.is_shared ? "btn-primary" : ""}`} style={{ flex: 1 }} onClick={() => toggleShowImage(g)}>
+                            {g.is_shared ? "Showing" : "Show"}
+                          </button>
+                          <button className="icon-btn" style={{ width: 26, height: 26, fontSize: 12 }} title="Delete" onClick={() => deleteImage(g)}>🗑</button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {tab === "notes" && (
+              <>
+                <button className="btn btn-block" onClick={addNote} style={{ marginBottom: 8 }}>＋ New note</button>
+                {notes.length === 0 && <p className="faint small" style={{ padding: "4px" }}>Prep notes stay private. Flip one to “Player handout” and players can read it.</p>}
+                {notes.map((n) => (
+                  <div key={n.id} className="row" onClick={() => setEditingNote(n)} title="Read / edit">
+                    <span style={{ width: 22, textAlign: "center" }} title={n.visibility === "public" ? "Players can read this" : "DM only"}>
+                      {n.visibility === "public" ? "👁" : "🔒"}
+                    </span>
+                    <span className="ellipsis" style={{ flex: 1 }}>{n.title}</span>
+                    {n.visibility === "public" && <span className="badge badge-ok">shared</span>}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </aside>
+
+        {/* -------------------------------------------------------- canvas */}
+        <main style={{ position: "relative", background: "var(--canvas)", minWidth: 0 }}>
+          {activeMap ? (
+            <>
+              <TableCanvas
+                map={activeMap}
+                tokens={tokens}
+                isDM
+                tool={tool}
+                selectedId={selectedId}
+                tokenImage={(t) => (t.creature_id ? creatureById.get(t.creature_id)?.token_image_path ?? null : null)}
+                canMoveToken={() => tool === "select"}
+                onTokenMove={onTokenMove}
+                onTokenClick={(t) => setSelectedId(t.id === selectedId ? null : t.id)}
+                onBackgroundClick={() => setSelectedId(null)}
+                onFogRect={onFogRect}
+                acceptDrag={(e) => e.dataTransfer.types.includes(CREATURE_MIME) || e.dataTransfer.types.includes("Files")}
+                onDrop={(e, world) => {
+                  const id = e.dataTransfer.getData(CREATURE_MIME);
+                  const cr = id ? creatureById.get(id) : null;
+                  if (cr) placeCreature(cr, world);
+                  else if (e.dataTransfer.files?.[0]) uploadMap(e.dataTransfer.files[0]);
+                }}
+              />
+
+              {/* Tool rail */}
+              <div className="floating rail" style={{ position: "absolute", top: 12, left: 12 }}>
+                <RailBtn icon="➤" label="Select & move" k="V" active={tool === "select"} onClick={() => setTool("select")} />
+                <RailBtn icon="☀" label="Reveal fog — drag a rectangle" k="R" active={tool === "reveal"} onClick={() => { setTool("reveal"); setSelectedId(null); }} />
+                <RailBtn icon="☁" label="Cover with fog — drag a rectangle" k="C" active={tool === "cover"} onClick={() => { setTool("cover"); setSelectedId(null); }} />
+                <div className="rail-sep" />
+                <RailBtn icon="↶" label="Undo (Ctrl+Z)" onClick={undo} />
+              </div>
+
+              {/* Contextual options bar */}
+              {tool !== "select" && (
+                <div className="floating" style={{ position: "absolute", top: 12, left: 64, display: "flex", alignItems: "center", gap: 8, padding: "6px 8px 6px 14px", whiteSpace: "nowrap" }}>
+                  <span className="small">
+                    {tool === "reveal" ? "☀ Drag to reveal an area" : "☁ Drag to cover an area"}
+                  </span>
+                  <span style={{ width: 1, height: 20, background: "var(--line)" }} />
+                  <button className="btn btn-sm" onClick={revealAll}>Reveal all</button>
+                  <button className="btn btn-sm" onClick={coverAll}>Cover all</button>
+                  <button className="btn btn-sm btn-ghost" onClick={() => setTool("select")}>Done <span className="kbd">Esc</span></button>
+                </div>
+              )}
+
+              {/* Selected-token inspector */}
+              {selected && tool === "select" && (
+                <TokenInspector
+                  token={selected}
+                  creature={selected.creature_id ? creatureById.get(selected.creature_id) ?? null : null}
+                  seat={seats.find((s) => s.id === selected.owner_seat_id) ?? null}
+                  onToggleHidden={() => toggleHidden(selected)}
+                  onResize={(d) => resizeToken(selected, d)}
+                  onRemove={() => removeToken(selected)}
+                  onEdit={(c) => setEditingCreature(c)}
+                  onClose={() => setSelectedId(null)}
+                />
+              )}
+            </>
+          ) : (
+            <CanvasEmpty busy={busy === "map"} onFile={uploadMap} hasMaps={maps.length > 0} onPick={() => setTab("maps")} />
+          )}
+        </main>
+
+        {/* --------------------------------------------------- table panel */}
+        <aside style={{ ...side, borderLeft: "1px solid var(--line)", gap: 16 }}>
+          <section>
+            <p className="label" style={{ marginBottom: 8 }}>At the table</p>
+            <TablePresence viewers={viewers} seats={seats} onReset={resetSeat} onInvite={() => setShowInvite(true)} />
+          </section>
+          <section style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
+            <p className="label" style={{ marginBottom: 8 }}>Dice</p>
+            <DicePanel
+              rolls={rolls}
+              me={viewers.find((v) => v.is_dm)?.name}
+              secretHint="Secret roll — only you see it"
+              onRoll={(f, v) => api.dmRoll(campaignId, f, v)}
+            />
+          </section>
+        </aside>
+      </div>
 
       {editingCreature && (
         <CreatureEditor
@@ -353,92 +833,301 @@ export default function DMSessionPage() {
           onClose={() => setEditingCreature(null)}
           onChange={(u) => {
             setCreatures((prev) => prev.map((c) => (c.id === u.id ? u : c)));
-            setEditingCreature(u);
-            setTokens((prev) => [...prev]); // nudge canvas to pick up new token art
+            setTokens((prev) => [...prev]); // redraw with new token art
           }}
-          onDelete={(id) => {
-            api.deleteCreature(id);
-            setCreatures((prev) => prev.filter((c) => c.id !== id));
-            setTokens((prev) => prev.map((t) => (t.creature_id === id ? { ...t, creature_id: null } : t)));
-          }}
+          onDelete={deleteCreature}
         />
       )}
-
       {showBestiary && (
-        <BestiaryBrowser
-          campaignId={campaignId}
-          onClose={() => setShowBestiary(false)}
-          onAdded={(c) => setCreatures((prev) => [...prev, c])}
-        />
+        <BestiaryBrowser campaignId={campaignId} onClose={() => setShowBestiary(false)} onAdded={(c) => setCreatures((prev) => [...prev, c])} />
       )}
-
       {editingNote && (
         <NotesEditor
           campaignId={campaignId}
           note={editingNote}
           onClose={() => setEditingNote(null)}
-          onChange={(u) => {
-            setNotes((prev) => prev.map((n) => (n.id === u.id ? u : n)));
-            setEditingNote(null);
-          }}
-          onDelete={(id) => {
-            api.deleteNote(campaignId, id);
-            setNotes((prev) => prev.filter((n) => n.id !== id));
-          }}
+          onChange={(u) => setNotes((prev) => prev.map((n) => (n.id === u.id ? u : n)))}
+          onDelete={deleteNote}
         />
+      )}
+      {showKeys && <ShortcutSheet groups={SHORTCUTS} onClose={() => setShowKeys(false)} />}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------- pieces -----
+
+function RailBtn({ icon, label, k, active, onClick }: { icon: string; label: string; k?: string; active?: boolean; onClick: () => void }) {
+  return (
+    <button className={`rail-btn ${active ? "active" : ""}`} title={k ? `${label} (${k})` : label} aria-label={label} aria-pressed={active} onClick={onClick}>
+      {icon}
+      {k && <span className="rail-key">{k}</span>}
+    </button>
+  );
+}
+
+function QuickAdd({ placeholder, onAdd }: { placeholder: string; onAdd: (name: string) => Promise<void> }) {
+  const [name, setName] = useState("");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = name.trim();
+    if (!n) return;
+    setName("");
+    await onAdd(n);
+  };
+  return (
+    <form onSubmit={submit} style={{ display: "flex", gap: 6 }}>
+      <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} style={{ flex: 1, width: 0 }} />
+      <button className="btn" disabled={!name.trim()} title="Create">＋</button>
+    </form>
+  );
+}
+
+function DropTarget({ label, accept, onFile, big }: { label: string; accept: string; onFile: (f: File) => void; big?: boolean }) {
+  const [over, setOver] = useState(false);
+  return (
+    <label
+      className={`dropzone ${over ? "over" : ""}`}
+      style={{ display: "grid", placeItems: "center", textAlign: "center", padding: big ? "34px 14px" : "12px", marginBottom: 8, color: "var(--muted)", fontSize: 13 }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        Array.from(e.dataTransfer.files ?? []).forEach(onFile);
+      }}
+    >
+      {big && <span style={{ fontSize: 26, marginBottom: 4 }}>⬆</span>}
+      {label}
+      <input type="file" accept={accept} multiple style={{ display: "none" }} onChange={(e) => { Array.from(e.target.files ?? []).forEach(onFile); e.target.value = ""; }} />
+    </label>
+  );
+}
+
+function CanvasEmpty({ busy, onFile, hasMaps, onPick }: { busy: boolean; onFile: (f: File) => void; hasMaps: boolean; onPick: () => void }) {
+  const [over, setOver] = useState(false);
+  return (
+    <label
+      className={`empty dropzone ${over ? "over" : ""}`}
+      style={{ position: "absolute", inset: 24, borderRadius: 18 }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) onFile(f);
+      }}
+    >
+      <span style={{ fontSize: 40 }}>🗺</span>
+      <p className="empty-title">{busy ? "Uploading your map…" : "Drop a battle map here"}</p>
+      <span>or <span style={{ color: "var(--accent-text)" }}>click to choose an image</span>. Players see it under fog until you reveal it.</span>
+      {hasMaps && (
+        <button className="btn btn-sm" onClick={(e) => { e.preventDefault(); onPick(); }}>…or pick one of your maps</button>
+      )}
+      <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
+    </label>
+  );
+}
+
+function TokenInspector({
+  token,
+  creature,
+  seat,
+  onToggleHidden,
+  onResize,
+  onRemove,
+  onEdit,
+  onClose,
+}: {
+  token: Token;
+  creature: Creature | null;
+  seat: Seat | null;
+  onToggleHidden: () => void;
+  onResize: (delta: number) => void;
+  onRemove: () => void;
+  onEdit: (c: Creature) => void;
+  onClose: () => void;
+}) {
+  const hidden = !!token.hidden_from_players;
+  return (
+    <div className="floating" style={{ position: "absolute", right: 12, top: 12, width: 292, padding: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        {creature?.token_image_path ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={mediaUrl(creature.token_image_path) ?? ""} alt="" className="thumb" style={{ width: 38, height: 38 }} />
+        ) : (
+          <span className="thumb" style={{ width: 38, height: 38, background: token.color, color: "#fff" }}>{token.label.slice(0, 1)}</span>
+        )}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="ellipsis" style={{ fontWeight: 650 }}>{token.label || "Token"}</div>
+          <div className="faint" style={{ fontSize: 11.5 }}>
+            {seat ? (seat.claimed ? `Played by ${seat.claimed_by || "a player"}` : "Player character · unclaimed") : creature ? creature.type : "No creature"}
+          </div>
+        </div>
+        <button className="icon-btn" onClick={onClose} title="Deselect (Esc)">✕</button>
+      </div>
+      <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+        <button className={`btn btn-sm ${hidden ? "active" : ""}`} style={{ flex: 1 }} onClick={onToggleHidden} title="Hide / show to players (H)">
+          {hidden ? "🚫 Hidden from players" : "👁 Visible to players"} <span className="kbd">H</span>
+        </button>
+      </div>
+      <div style={{ display: "flex", gap: 6, marginTop: 6, alignItems: "center" }}>
+        <span className="faint small" style={{ marginRight: "auto" }}>Size</span>
+        <button className="icon-btn" title="Smaller ([)" onClick={() => onResize(-0.5)}>−</button>
+        <span className="small" style={{ minWidth: 34, textAlign: "center" }}>{token.size}×</span>
+        <button className="icon-btn" title="Bigger (])" onClick={() => onResize(0.5)}>+</button>
+        <span style={{ width: 1, height: 20, background: "var(--line)", margin: "0 4px" }} />
+        {creature && (
+          <button className="btn btn-sm" onClick={() => onEdit(creature)} title="Edit creature (E)">Edit</button>
+        )}
+        <button className="btn btn-sm btn-danger" onClick={onRemove} title="Remove from map (Del) — undoable">Remove</button>
+      </div>
+    </div>
+  );
+}
+
+function TablePresence({ viewers, seats, onReset, onInvite }: { viewers: Viewer[]; seats: Seat[]; onReset: (s: Seat) => void; onInvite: () => void }) {
+  const dm = viewers.find((v) => v.is_dm);
+  const online = new Map(viewers.filter((v) => v.seat_id).map((v) => [v.seat_id as string, v]));
+  const watchers = viewers.filter((v) => !v.is_dm && !v.seat_id);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      {dm && (
+        <div className="row" style={{ cursor: "default" }}>
+          <span className="dot" style={{ background: "var(--dm)" }} />
+          <span className="ellipsis" style={{ flex: 1 }}>{dm.name}</span>
+          <span className="badge badge-dm">DM · you</span>
+        </div>
+      )}
+      {seats.map((s) => {
+        const v = online.get(s.id);
+        return (
+          <div key={s.id} className="row" style={{ cursor: "default" }}>
+            <span className="dot" style={{ background: s.color, opacity: v ? 1 : 0.45 }} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span className="ellipsis" style={{ display: "block" }}>{s.name}</span>
+              <span className="faint" style={{ fontSize: 11.5 }}>
+                {s.claimed ? `${s.claimed_by || "Taken"}${v ? " · online" : " · away"}` : "Free to pick"}
+              </span>
+            </span>
+            {s.claimed && (
+              <span className="row-actions">
+                <button className="btn btn-sm btn-ghost" onClick={() => onReset(s)} title="Free this character so someone else can pick it">Free</button>
+              </span>
+            )}
+          </div>
+        );
+      })}
+      {watchers.length > 0 && (
+        <div className="faint small" style={{ padding: "4px 8px" }}>
+          Watching: {watchers.map((w) => w.name).join(", ")}
+        </div>
+      )}
+      {viewers.filter((v) => !v.is_dm).length === 0 && (
+        <button className="btn btn-sm btn-ghost" style={{ justifyContent: "flex-start", marginTop: 2 }} onClick={onInvite}>
+          No players yet — invite them →
+        </button>
       )}
     </div>
   );
 }
 
-// --- Small UI helpers -------------------------------------------------------
+function InvitePopover({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {
+  const { toast, confirm } = useUI();
+  const [url, setUrl] = useState<string | null>(null);
+  const [linkId, setLinkId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div style={{ marginBottom: 18 }}>
-      <h3 style={{ fontSize: 12, textTransform: "uppercase", color: "#7b8494", letterSpacing: 0.5 }}>{title}</h3>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{children}</div>
-    </div>
-  );
-}
+  const build = (token: string) => `${window.location.origin}/play/${token}`;
 
-function FileButton({ label, accept, onFile }: { label: string; accept: string; onFile: (f: File) => void }) {
-  return (
-    <label style={{ ...rowBtn, cursor: "pointer", justifyContent: "center" }}>
-      {label}
-      <input
-        type="file"
-        accept={accept}
-        style={{ display: "none" }}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onFile(f);
-          e.target.value = "";
-        }}
-      />
-    </label>
-  );
-}
+  useEffect(() => {
+    (async () => {
+      try {
+        const links = await api.listShareLinks(campaignId);
+        let link = links.find((l) => !l.revoked);
+        if (!link) link = await api.createShareLink(campaignId, "Table link");
+        setUrl(build(link.token));
+        setLinkId(link.id);
+      } catch (err) {
+        setError(friendlyError(err, "Couldn't get a table link."));
+      }
+    })();
+  }, [campaignId]);
 
-function CreatureCreator({ campaignId, onCreated }: { campaignId: string; onCreated: (c: Creature) => void }) {
-  const [name, setName] = useState("");
-  const create = async () => {
-    if (!name.trim()) return;
-    const c = await api.createCreature(campaignId, { name: name.trim(), type: "creature", visibility: "campaign_public" });
-    onCreated(c);
-    setName("");
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.(".overlay")) onClose();
+    };
+    window.addEventListener("mousedown", onDown);
+    return () => window.removeEventListener("mousedown", onDown);
+  }, [onClose]);
+
+  const copy = async () => {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Table link copied — paste it in your group chat", { kind: "ok" });
+    } catch {
+      toast("Couldn't copy automatically — select the link and copy it.", { kind: "error" });
+    }
   };
+
+  const replace = async () => {
+    const ok = await confirm({
+      title: "Make a new table link?",
+      body: "The current link stops working. Anyone using it is disconnected until you send them the new one.",
+      confirmLabel: "Replace link",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      if (linkId) await api.revokeShareLink(campaignId, linkId);
+      const link = await api.createShareLink(campaignId, "Table link");
+      setUrl(build(link.token));
+      setLinkId(link.id);
+      toast("New table link ready — the old one no longer works", { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't replace the link."), { kind: "error" });
+    }
+  };
+
   return (
-    <div style={{ display: "flex", gap: 6 }}>
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New creature" style={{ ...toolInput, flex: 1 }} onKeyDown={(e) => e.key === "Enter" && create()} />
-      <button onClick={create} style={miniBtn}>＋</button>
+    <div ref={ref} className="floating" style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", width: 380, padding: 16, zIndex: 40 }}>
+      <p style={{ margin: "0 0 4px", fontWeight: 650 }}>Invite players</p>
+      <p className="muted small" style={{ margin: "0 0 12px" }}>
+        Anyone with this link joins as a player — no account needed. They pick their character when they arrive.
+      </p>
+      {error ? (
+        <p className="small" style={{ color: "#ffb4b4" }}>{error}</p>
+      ) : (
+        <div style={{ display: "flex", gap: 6 }}>
+          <input className="input" readOnly value={url ?? "Getting link…"} onFocus={(e) => e.target.select()} style={{ flex: 1, width: 0, fontSize: 12.5 }} />
+          <button className="btn btn-primary" onClick={copy} disabled={!url} autoFocus>Copy</button>
+        </div>
+      )}
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12 }}>
+        {url ? <a className="small" href={url} target="_blank" rel="noreferrer">Open player view ↗</a> : <span />}
+        <button className="btn btn-ghost btn-sm" onClick={replace} disabled={!url} title="Revoke this link and make a new one">Replace link…</button>
+      </div>
     </div>
   );
 }
 
-const side: React.CSSProperties = { background: "#13161d", borderRight: "1px solid #222834", padding: 14, overflowY: "auto" };
-const rowBtn: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, background: "#1b1f28", border: "1px solid #272d3a", color: "#e8e8ea", borderRadius: 7, padding: "8px 10px", fontSize: 14, cursor: "pointer", textAlign: "left" };
-const miniBtn: React.CSSProperties = { background: "#232838", border: "1px solid #2a2f3c", color: "#e8e8ea", borderRadius: 6, padding: "2px 8px", cursor: "pointer" };
-const toolbar: React.CSSProperties = { position: "absolute", top: 10, left: 10, zIndex: 5, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" };
-const toolBtn: React.CSSProperties = { background: "#232838", border: "1px solid #2a2f3c", color: "#e8e8ea", borderRadius: 7, padding: "7px 11px", cursor: "pointer", fontSize: 13 };
-const toolInput: React.CSSProperties = { background: "#0f1218", border: "1px solid #2a2f3c", color: "#e8e8ea", borderRadius: 6, padding: "6px 8px", fontSize: 13 };
+const topbar: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  padding: "0 12px",
+  borderBottom: "1px solid var(--line)",
+  background: "var(--surface)",
+  minWidth: 0,
+};
+const side: React.CSSProperties = { background: "var(--surface)", padding: 12, display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" };

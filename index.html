@@ -68,7 +68,8 @@
     .hero-meta { margin-top: 2.5rem; font-size: 0.8rem; color: var(--gray-400); display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap; }
 
     /* table mock */
-    .table-mock { margin: 3rem auto 0; max-width: 760px; background: #1a1922; border-radius: var(--radius); box-shadow: 0 24px 70px rgba(30,25,70,0.28); border: 1px solid #2c2a38; overflow: hidden; }
+    .table-shot { display: block; width: 100%; height: auto; }
+    .table-mock { margin: 3rem auto 0; max-width: 960px; background: #1a1922; border-radius: var(--radius); box-shadow: 0 24px 70px rgba(30,25,70,0.28); border: 1px solid #2c2a38; overflow: hidden; }
     .table-bar { display: flex; align-items: center; gap: 8px; padding: 0.6rem 0.9rem; background: #141320; border-bottom: 1px solid #2c2a38; }
     .table-bar .dot { width: 11px; height: 11px; border-radius: 50%; }
     .table-bar .dot.r { background: #ff5f57; } .table-bar .dot.y { background: #febc2e; } .table-bar .dot.g { background: #28c840; }
@@ -258,28 +259,10 @@
   <div class="table-mock" aria-label="GameTable session preview">
     <div class="table-bar">
       <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-      <span class="title">GameTable — Lost Mines · Cragmaw Cave</span>
+      <span class="title">GameTable — The Sunless Shrine · DM view</span>
     </div>
-    <div class="table-body">
-      <div class="map">
-        <div class="token t-pc1">PC</div>
-        <div class="token t-pc2">PC</div>
-        <div class="token t-npc">GB</div>
-        <div class="token t-hidden" title="hidden from players">?</div>
-        <div class="fog"></div>
-      </div>
-      <div class="table-rail">
-        <div class="rail-label">At the table</div>
-        <div class="viewer"><span class="d" style="background:#f0c060"></span>DM</div>
-        <div class="viewer"><span class="d" style="background:#4c6ef5"></span>Alice</div>
-        <div class="viewer"><span class="d" style="background:#37b24d"></span>Ben</div>
-        <div class="rail-label" style="margin-top:4px">Dice</div>
-        <div class="roll"><span>Alice · 1d20+5</span><b>23</b></div>
-        <div class="roll"><span>Ben · 2d6+3</span><b>11</b></div>
-        <div class="roll"><span class="silent">DM · 1d20 🤫</span><b class="silent">—</b></div>
-      </div>
-    </div>
-    <div class="table-caption">Players see only the revealed map · the DM sees everything</div>
+    <img class="table-shot" src="assets/screenshots/dm-session.png" alt="The DM's view of a GameTable session: library on the left, the fogged battle map with a selected hidden spider token in the middle, players and dice on the right" width="1280" height="800" loading="lazy" />
+    <div class="table-caption">The DM sees everything · <a href="assets/screenshots/player-view.png">players see only what you reveal</a></div>
   </div>
 </section>
 

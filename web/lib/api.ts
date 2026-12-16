@@ -51,6 +51,21 @@ export class ApiError extends Error {
   }
 }
 
+/** FastAPI validation errors arrive as a list of {loc, msg}; turn them into a sentence. */
+function readableDetail(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((d) => {
+        const field = Array.isArray(d?.loc) ? String(d.loc[d.loc.length - 1]).replace(/_/g, " ") : "";
+        const msg = String(d?.msg ?? "is invalid").replace(/^Value error, /, "");
+        return field && field !== "body" ? `${field[0].toUpperCase()}${field.slice(1)}: ${msg}` : msg;
+      })
+      .join(" · ");
+  }
+  return "Something went wrong";
+}
+
 async function request<T>(path: string, opts: RequestInit = {}, auth = true): Promise<T> {
   const headers = new Headers(opts.headers);
   if (auth) {
@@ -70,7 +85,7 @@ async function request<T>(path: string, opts: RequestInit = {}, auth = true): Pr
     } catch {
       /* non-JSON error */
     }
-    throw new ApiError(res.status, typeof detail === "string" ? detail : JSON.stringify(detail));
+    throw new ApiError(res.status, readableDetail(detail));
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -145,6 +160,10 @@ export const api = {
     request<GameMap>(`/maps/${mapId}`, { method: "PATCH", body: JSON.stringify(data) }),
   fog: (mapId: string, op: string, shape?: unknown) =>
     request<GameMap>(`/maps/${mapId}/fog`, { method: "POST", body: JSON.stringify({ op, shape }) }),
+  /** Replace the revealed fog outright (used for undo). */
+  fogSet: (mapId: string, revealed: unknown[]) =>
+    request<GameMap>(`/maps/${mapId}/fog`, { method: "POST", body: JSON.stringify({ op: "set", shape: { revealed } }) }),
+  deleteMap: (mapId: string) => request<void>(`/maps/${mapId}`, { method: "DELETE" }),
 
   // --- Tokens ---
   listTokens: (mapId: string) => request<Token[]>(`/maps/${mapId}/tokens`),
@@ -214,6 +233,8 @@ export const api = {
     request<GalleryImage>(`/campaigns/${campaignId}/gallery/${imageId}/share`, { method: "POST" }),
   unshareImage: (campaignId: string, imageId: string) =>
     request<void>(`/campaigns/${campaignId}/gallery/${imageId}/unshare`, { method: "POST" }),
+  deleteGallery: (campaignId: string, imageId: string) =>
+    request<void>(`/campaigns/${campaignId}/gallery/${imageId}`, { method: "DELETE" }),
 
   // --- Player (share-token scoped) ---
   playerState: (shareToken: string, claimToken?: string | null) =>

@@ -9,5 +9,5 @@ export default function Home() {
   useEffect(() => {
     router.replace(getToken() ? "/campaigns" : "/login");
   }, [router]);
-  return <main style={{ display: "grid", placeItems: "center", height: "100vh", color: "#9aa0ad" }}>🎲 Loading GameTable…</main>;
+  return <main className="empty" style={{ height: "100vh" }}>Loading GameTable…</main>;
 }

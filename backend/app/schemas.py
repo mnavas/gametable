@@ -178,7 +178,7 @@ class MapUpdate(BaseModel):
 
 
 class FogUpdate(BaseModel):
-    op: str  # "reveal" | "hide" | "reset"
+    op: str  # "reveal" | "hide" | "reset" | "set" (shape={"revealed": [...]})
     shape: dict | None = None  # polygon/rect in map coords; None for reset
 
 
