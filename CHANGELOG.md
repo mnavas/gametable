@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.1 — 2026-12-16 · The Sunless Shrine, ready for the new UI
+
+### Adventure
+- **Playable pre-gens.** The four heroes had no character sheets. Each now has a full
+  2nd-level sheet (SRD 5.1 only) on their token. Players click their own token to read it,
+  and the token art doubles as their portrait. Races match the art: human fighter, human
+  Life cleric, lightfoot halfling rogue, tiefling Evocation wizard.
+- **One name per hero.** Seat, creature and token used to say "Brakka, the Fighter",
+  "Fighter (pre-gen)" and "Fighter". They now all use the hero's name. This also stops a
+  duplicate seat being created when a pre-gen is placed again, since seats are matched by name.
+- **Player briefing.** A new public note, "The Job — read this first", gives the hook and a
+  how-to-play list. Before, the only note players saw was the licence.
+- **DM notes rewritten for the new UI.** "① Start Here" has a 5-minute pre-session checklist,
+  and every area note opens with a **▶ IN GAMETABLE** line: what to reveal (R) and which
+  tokens to show (H).
+- **The Keeper's unmasking is one click.** The secret art also ships as an unshown handout,
+  "Under the Hood" (Images → Show).
+- Map fixes: the starting reveal covers the whole entrance stair, the 2×2 spider sits on the
+  grid, the Keeper no longer covers the room's "5", and PC token colours match their seats.
+- README: a 5-step quick start and a table of the heroes.
+
+### Tools
+- `python -m app.bundle pack` skips `__pycache__/`, `.pyc` and hidden files. The old
+  zip had a stray `.pyc` in it.
+
 ## 0.2.0 — 2026-12-16 · UX redesign
 
 A pass over every screen, following the shared UX principles (one main action per

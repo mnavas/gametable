@@ -91,46 +91,46 @@
     },
     {
       "key": "pc-fighter",
-      "name": "Fighter (pre-gen)",
+      "name": "Brakka, the Fighter",
       "type": "player",
       "visibility": "campaign_public",
-      "public_stats": "A ready-to-play 2nd-level fighter. Swap this token for your own character, or run it as a pre-gen.",
-      "hidden_stats": "",
+      "public_stats": "BRAKKA — Human Fighter 2 (Champion path at 3rd)\n\"I've walked into worse than a cult.\"\n\nAC 19 (chain mail, shield, Defense style) · HP 20 · Speed 30 ft\nSTR 16 (+3) DEX 14 (+2) CON 15 (+2) INT 9 (-1) WIS 13 (+1) CHA 11 (+0)\nSaves: STR +5, CON +4 · Proficiency +2\nSkills: Athletics +5, Perception +3, Intimidation +2\n\nATTACKS\n• Warhammer: +5 to hit, 1d8+3 bludgeoning (1d10+3 two-handed)\n• Handaxe (thrown 20/60): +5 to hit, 1d6+3 slashing\n\nFEATURES\n• Second Wind — bonus action: heal 1d10+2 (once per short rest)\n• Action Surge — take one extra action on your turn (once per short rest)\n• No darkvision — stay near Veil's light (or carry a torch)\n\nTIP: bludgeoning weapons smash skeletons — your warhammer is exactly right.",
+      "hidden_stats": "Pre-generated hero. Players see the full sheet when they click the token.",
       "token_image": "tokens/pc-fighter.png",
-      "display_image": null,
+      "display_image": "tokens/pc-fighter.png",
       "hidden_image": null
     },
     {
       "key": "pc-cleric",
-      "name": "Cleric (pre-gen)",
+      "name": "Sister Veil, the Cleric",
       "type": "player",
       "visibility": "campaign_public",
-      "public_stats": "A ready-to-play 2nd-level cleric. Swap this token for your own character, or run it as a pre-gen.",
-      "hidden_stats": "",
+      "public_stats": "SISTER VEIL — Human Cleric 2 (Life Domain)\n\"The light was stolen. We are taking it back.\"\n\nAC 18 (chain mail under her vestments, shield) · HP 17 · Speed 30 ft\nSTR 14 (+2) DEX 11 (+0) CON 15 (+2) INT 9 (-1) WIS 16 (+3) CHA 13 (+1)\nSaves: WIS +5, CHA +3 · Proficiency +2\nSkills: Insight +5, Medicine +5, Religion +1, Persuasion +3\n\nATTACKS\n• Mace: +4 to hit, 1d6+2 bludgeoning\n• Sacred Flame (cantrip, 60 ft): target makes a DEX save (DC 13) or takes 1d8 radiant\n\nSPELLCASTING — save DC 13, spell attack +5 · 1st-level slots: 3\nCantrips: guidance, light, sacred flame\nAlways prepared: bless, cure wounds\nPrepared: guiding bolt, healing word, shield of faith, command, detect magic\n\nFEATURES\n• Disciple of Life — your healing spells heal an extra 2 + the spell's level\n• Channel Divinity (once per short rest), choose:\n   – Turn Undead: undead within 30 ft that fail a WIS save (DC 13) must flee for 1 minute\n   – Preserve Life: share out 10 hp of healing among creatures within 30 ft\n\nTIP: Turn Undead is your answer to a room full of skeletons.",
+      "hidden_stats": "Pre-generated hero. Players see the full sheet when they click the token.",
       "token_image": "tokens/pc-cleric.png",
-      "display_image": null,
+      "display_image": "tokens/pc-cleric.png",
       "hidden_image": null
     },
     {
       "key": "pc-rogue",
-      "name": "Rogue (pre-gen)",
+      "name": "Pip, the Rogue",
       "type": "player",
       "visibility": "campaign_public",
-      "public_stats": "A ready-to-play 2nd-level rogue. Swap this token for your own character, or run it as a pre-gen.",
-      "hidden_stats": "",
+      "public_stats": "PIP — Lightfoot Halfling Rogue 2 (Thief path at 3rd)\n\"Locked? Lovely.\"\n\nAC 14 (leather) · HP 17 · Speed 25 ft\nSTR 8 (-1) DEX 17 (+3) CON 14 (+2) INT 12 (+1) WIS 13 (+1) CHA 11 (+0)\nSaves: DEX +5, INT +3 · Proficiency +2\nSkills: Stealth +7, Acrobatics +5, Investigation +3, Perception +3, Sleight of Hand +5\nThieves' tools +7\n\nATTACKS\n• Shortsword: +5 to hit, 1d6+3 piercing\n• Shortbow (80/320): +5 to hit, 1d6+3 piercing\n• Sneak Attack: +1d6 once per turn when you have advantage, or an ally is next to the target\n\nFEATURES\n• Cunning Action — bonus action: Dash, Disengage, or Hide\n• Lucky — reroll a natural 1 on an attack, check, or save\n• Brave — advantage on saves vs being frightened\n• Naturally Stealthy — you can hide behind a creature bigger than you\n\nTIP: Sneak Attack works whenever an ally is next to your target — fight in pairs with Brakka or Veil.",
+      "hidden_stats": "Pre-generated hero. Players see the full sheet when they click the token.",
       "token_image": "tokens/pc-rogue.png",
-      "display_image": null,
+      "display_image": "tokens/pc-rogue.png",
       "hidden_image": null
     },
     {
       "key": "pc-wizard",
-      "name": "Wizard (pre-gen)",
+      "name": "Orin, the Wizard",
       "type": "player",
       "visibility": "campaign_public",
-      "public_stats": "A ready-to-play 2nd-level wizard. Swap this token for your own character, or run it as a pre-gen.",
-      "hidden_stats": "",
+      "public_stats": "ORIN — Tiefling Wizard 2 (School of Evocation)\n\"Fire answers most questions. Webs especially.\"\n\nAC 12 (15 with mage armor) · HP 12 · Speed 30 ft · Darkvision 60 ft\nSTR 8 (-1) DEX 14 (+2) CON 13 (+1) INT 16 (+3) WIS 12 (+1) CHA 12 (+1)\nSaves: INT +5, WIS +3 · Proficiency +2\nSkills: Arcana +5, History +5, Investigation +5, Insight +3\n\nATTACKS\n• Fire Bolt (cantrip, 120 ft): +5 to hit, 1d10 fire — burns through webs\n• Dagger: +4 to hit, 1d4+2 piercing\n\nSPELLCASTING — save DC 13, spell attack +5 · 1st-level slots: 3\nCantrips: fire bolt, light, mage hand, thaumaturgy (Infernal Legacy)\nSpellbook: burning hands, detect magic, mage armor, magic missile, shield, sleep\n(prepare 5 each day — suggested: burning hands, mage armor, magic missile, shield, sleep)\n\nFEATURES\n• Arcane Recovery — once a day on a short rest, regain one 1st-level slot\n• Sculpt Spells — when your evocation hits allies, up to 1 + the spell's level of them take no damage\n• Hellish Resistance — resistance to fire damage\n\nTIP: sleep doesn't work on undead — save it for the rats and the Keeper's friends.",
+      "hidden_stats": "Pre-generated hero. Players see the full sheet when they click the token.",
       "token_image": "tokens/pc-wizard.png",
-      "display_image": null,
+      "display_image": "tokens/pc-wizard.png",
       "hidden_image": null
     }
   ],
@@ -155,8 +155,8 @@
             "type": "rect",
             "x": 0,
             "y": 0,
-            "w": 250,
-            "h": 300
+            "w": 287,
+            "h": 328
           }
         ],
         "hidden": []
@@ -164,41 +164,41 @@
       "tokens": [
         {
           "creature": "pc-fighter",
-          "label": "Fighter",
+          "label": "Brakka",
           "x": 143,
           "y": 143,
           "size": 1,
-          "color": "#9e3a30",
+          "color": "#b2432f",
           "hidden_from_players": false,
           "seat": "fighter"
         },
         {
           "creature": "pc-cleric",
-          "label": "Cleric",
+          "label": "Veil",
           "x": 184,
           "y": 143,
           "size": 1,
-          "color": "#cbb456",
+          "color": "#d8b545",
           "hidden_from_players": false,
           "seat": "cleric"
         },
         {
           "creature": "pc-rogue",
-          "label": "Rogue",
+          "label": "Pip",
           "x": 143,
           "y": 184,
           "size": 1,
-          "color": "#3a6848",
+          "color": "#3e8e5f",
           "hidden_from_players": false,
           "seat": "rogue"
         },
         {
           "creature": "pc-wizard",
-          "label": "Wizard",
+          "label": "Orin",
           "x": 184,
           "y": 184,
           "size": 1,
-          "color": "#405296",
+          "color": "#4a6cc0",
           "hidden_from_players": false,
           "seat": "wizard"
         },
@@ -242,7 +242,7 @@
           "creature": "giant-spider",
           "label": "Gallery Spider",
           "x": 820,
-          "y": 102,
+          "y": 123,
           "size": 2,
           "color": "#2a2e36",
           "hidden_from_players": true
@@ -277,7 +277,7 @@
         {
           "creature": "cult-fanatic",
           "label": "The Keeper",
-          "x": 1045,
+          "x": 1004,
           "y": 471,
           "size": 1,
           "color": "#96e696",
@@ -306,51 +306,57 @@
   ],
   "notes": [
     {
+      "title": "The Job — read this first",
+      "visibility": "public",
+      "sort_order": 0,
+      "body": "The village of Low Fallow is going dark. Three nights ago the old well turned black and bitter, the crops along the hill road started greying at the edges, and people who walk too close to the hill come home cold and won't say why.\n\nEveryone knows the story: under the hill is a shrine that once held a \"morning stone\", a light that kept the dark out of the valley. Someone has been going down there. Now something down there is going wrong.\n\nYou've been asked — or paid, or dared — to go in, find out what happened to the light, and put it right.\n\nHOW TO PLAY AT THIS TABLE\n• Pick your hero in the \"Choose your character\" window (your token gets a green ring).\n• Click your own token any time to see your character sheet.\n• Drag your token to move. Click other tokens to see what your character knows about them.\n• Roll dice on the right — tap a die, or type a formula like 1d20+4. Turn on 🤫 Secret for rolls only the DM should see.\n• The DM reveals the map as you explore. Anything you can't see yet is dark for a reason."
+    },
+    {
       "title": "① Start Here — Running the One-Shot",
       "visibility": "hidden",
-      "sort_order": 0,
-      "body": "THE SUNLESS SHRINE — a 2-3 hour Dungeons & Dragons 5e one-shot for four 2nd-level characters.\n\nPREMISE: Under a hill the locals won't name, a buried shrine once held a 'morning stone' that kept the dark out. A small cult found it, and in trying to wake an older, colder power they snuffed the stone's light. Now a sickly green 'sunless flame' burns on the altar, the shrine's dead rise, and the blight is creeping toward the valley. The party is sent (or lured) down to put the light out.\n\nHOOK (pick one): a missing sibling followed the cult down; the village well has gone black and bitter; a dying scholar pays the party to recover the morning stone.\n\nRUNNING IT IN GAMETABLE:\n- The map 'The Sunless Shrine' is set as the active scene. The entrance chamber is already revealed, so players see the room they start in; use the Fog tool to open each further room as the party enters it (Reset fog re-covers everything).\n- The four pre-gen heroes (Brakka the Fighter, Sister Veil the Cleric, Pip the Rogue, Orin the Wizard) are claimable characters: send players the one table link and each picks a hero from the 'Choose your character' window. Once claimed, that player can drag their own token. Reset a character from the Characters panel if someone misclicks.\n- Monster tokens are hidden from players by default. Un-hide a token (click it) the moment that encounter begins so it pops onto the players' screen.\n- Players click a creature's token to see its public description; the full SRD stat block is in the creature's DM-only notes (hidden stats), which only you can see.\n- Two handouts are in the Gallery: the 'Explorer's Map' (hand it out once they've mapped the place) and the 'Warning Glyph' (show it when they reach the shrine door). Push a handout to swap the players' view from the map to the image.\n\nSCALING: For four 1st-level PCs, cut the Hall of Bones to two skeletons and give the Keeper 24 hp. For 4th-level PCs, double every group and let the Keeper start with spiritual weapon already up.\n\nTONE: quiet, cold, and wrong. The deeper they go, the less sound carries."
+      "sort_order": 1,
+      "body": "THE SUNLESS SHRINE — a 2-3 hour Dungeons & Dragons 5e one-shot for four 2nd-level characters.\n\nPREMISE: Under a hill the locals won't name, a buried shrine once held a 'morning stone' that kept the dark out. A small cult found it, and in trying to wake an older, colder power they snuffed the stone's light. Now a sickly green 'sunless flame' burns on the altar, the shrine's dead rise, and the blight is creeping toward the valley. The party is sent (or lured) down to put the light out.\n\nHOOK (pick one): a missing sibling followed the cult down; the village well has gone black and bitter (this is what the players' briefing note leads with); a dying scholar pays the party to recover the morning stone.\n\nBEFORE THE SESSION (5 minutes)\n1. Click \"Invite players\" (top right) → Copy, and send the link to your group.\n2. Each player types their name and picks a hero: Brakka (fighter), Sister Veil (cleric), Pip (rogue), Orin (wizard). Their sheets are on their tokens — they click their own token to read it.\n3. The map is already on the table with only the entrance stair (Area 1) revealed. All monsters are placed and hidden from players.\n4. Players already have one note: \"The Job\", their briefing. Ask someone to read it aloud.\n\nRUNNING IT IN GAMETABLE\n• Reveal a room: press R and drag over it as the party walks in. C covers an area again; Ctrl+Z undoes a fog change.\n• Spring an encounter: click a monster token and press H — it appears on every player's screen. (Hidden tokens look faded with a dashed outline on your screen.)\n• Stat blocks: click a creature in the Creatures tab — its full SRD stat block is in the 🔒 secret notes. Players only ever see the public description.\n• Handouts: open the Images tab and click Show. \"The Warning Glyph\" is found in Area 3; \"Under the Hood\" is the Keeper unmasked (Area 5); the \"Explorer's Map\" is a reward for when they've mapped the place (or a mercy if they're lost). Click \"Back to map\" in the top bar when you're done.\n• Each area note below starts with a ▶ IN GAMETABLE line that lists exactly which tokens to reveal.\n• Someone picked the wrong hero? Hover them under \"At the table\" and click Free.\n\nSCALING: For four 1st-level PCs, cut the Hall of Bones to two skeletons (remove Skeleton 3 with Del) and give the Keeper 24 hp. For 4th-level PCs, double every group and let the Keeper start with spiritual weapon already up.\n\nTONE: quiet, cold, and wrong. The deeper they go, the less sound carries."
     },
     {
       "title": "② Areas 1-2: The Descent & the Warren",
       "visibility": "hidden",
-      "sort_order": 1,
-      "body": "AREA 1 — THE DESCENT (entrance stair)\nRead aloud: 'Worn steps fall away into cold air that smells of wet stone and old meat. Far below, something glows the green of a drowned lantern.'\nNo encounter. A successful DC 12 Wisdom (Perception) spots claw-scratches on the steps leading DOWN — something has been dragging the dead this way.\n\nAREA 2 — THE WARREN\nThree GIANT RATS and one STIRGE have nested in a collapsed side-hall. The rats rush; the stirge waits for someone to stand still, then drops. Easy fight to warm up the table.\nTreasure: in the rubble, a DC 10 Investigation finds a damp belt-pouch — 11 gp, a greenish silver ring (25 gp), and a child's wooden sun-charm (a hook back to the village)."
+      "sort_order": 2,
+      "body": "▶ IN GAMETABLE: Area 1 (the stair) is already revealed and the heroes stand on it. Area 2 is the cave east of the stair. R → drag over it. When the rats attack, select Rat A, Rat B, Rat C → H on each. Reveal the Stirge (H) only when it drops on someone.\n\nAREA 1 — THE DESCENT (entrance stair)\nRead aloud: 'Worn steps fall away into cold air that smells of wet stone and old meat. Far below, something glows the green of a drowned lantern.'\nNo encounter. A successful DC 12 Wisdom (Perception) spots claw-scratches on the steps leading DOWN — something has been dragging the dead this way.\n\nAREA 2 — THE WARREN\nThree GIANT RATS and one STIRGE have nested in a collapsed side-hall. The rats rush; the stirge waits for someone to stand still, then drops. Easy fight to warm up the table.\nTreasure: in the rubble, a DC 10 Investigation finds a damp belt-pouch — 11 gp, a greenish silver ring (25 gp), and a child's wooden sun-charm (a hook back to the village)."
     },
     {
       "title": "③ Area 3: The Webbed Gallery",
       "visibility": "hidden",
-      "sort_order": 2,
-      "body": "AREA 3 — THE WEBBED GALLERY\nRead aloud: 'Grey webbing fills this old statue-gallery wall to wall. The carved faces behind it have all been wrapped, like the spider was trying to blind them.'\nOne GIANT SPIDER hunts here (it climbs the walls/ceiling — remember Spider Climb). Moving through a web-choked square costs double movement unless you have Web Walker. The spider opens with Web (restrain the back-rank caster), then bites the restrained target.\nClue: wrapped against the far wall is a HALF-EATEN CULTIST. A DC 10 Investigation of the body turns up the Warning Glyph note (show the 'Warning Glyph' handout) and a line of scripture: 'Let the cold sun keep what the warm one spent.' This is the password the skeletons in Area 4 will not attack anyone who speaks."
+      "sort_order": 3,
+      "body": "▶ IN GAMETABLE: R → drag over the long gallery (top of the map). Select Gallery Spider → H when it moves — it starts up in the webs. When they search the body, Images tab → Show \"The Warning Glyph\".\n\nAREA 3 — THE WEBBED GALLERY\nRead aloud: 'Grey webbing fills this old statue-gallery wall to wall. The carved faces behind it have all been wrapped, like the spider was trying to blind them.'\nOne GIANT SPIDER hunts here (it climbs the walls/ceiling — remember Spider Climb). Moving through a web-choked square costs double movement unless you have Web Walker. The spider opens with Web (restrain the back-rank caster), then bites the restrained target.\nClue: wrapped against the far wall is a HALF-EATEN CULTIST. A DC 10 Investigation of the body turns up the Warning Glyph note (show the 'Warning Glyph' handout) and a line of scripture: 'Let the cold sun keep what the warm one spent.' This is the password the skeletons in Area 4 will not attack anyone who speaks."
     },
     {
       "title": "④ Area 4: The Hall of Bones",
       "visibility": "hidden",
-      "sort_order": 3,
-      "body": "AREA 4 — THE HALL OF BONES\nRead aloud: 'The floor is a carpet of bones, picked clean and sorted — skulls to one side, long bones to the other. Three skeletons stand among them, utterly still, facing the far door.'\nThree SKELETONS stand guard. If a character speaks the scripture from Area 3 ('Let the cold sun keep what the warm one spent'), the skeletons let the party PASS without a fight — but turn hostile the instant anyone attacks the Keeper in Area 5. Otherwise they attack on sight (bows first, then blades).\nRemember: skeletons are VULNERABLE to bludgeoning — reward players who switch to maces, staves, or a shove into the flooded crypt.\nExits: the east door to the Shrine (Area 5); a narrow stair south to the Flooded Crypt (Area 6)."
+      "sort_order": 4,
+      "body": "▶ IN GAMETABLE: R → drag over the bone hall (left middle). The skeletons are visible the moment the room is lit: select Skeleton 1, 2, 3 → H. If the party speaks the password, leave them standing.\n\nAREA 4 — THE HALL OF BONES\nRead aloud: 'The floor is a carpet of bones, picked clean and sorted — skulls to one side, long bones to the other. Three skeletons stand among them, utterly still, facing the far door.'\nThree SKELETONS stand guard. If a character speaks the scripture from Area 3 ('Let the cold sun keep what the warm one spent'), the skeletons let the party PASS without a fight — but turn hostile the instant anyone attacks the Keeper in Area 5. Otherwise they attack on sight (bows first, then blades).\nRemember: skeletons are VULNERABLE to bludgeoning — reward players who switch to maces, staves, or a shove into the flooded crypt.\nExits: the east door to the Shrine (Area 5); a narrow stair south to the Flooded Crypt (Area 6)."
     },
     {
       "title": "⑤ Area 5: The Sunless Shrine (climax)",
       "visibility": "hidden",
-      "sort_order": 4,
-      "body": "AREA 5 — THE SUNLESS SHRINE\nRead aloud: 'A broad round chamber. On a black altar sits a disc of iron where a sun is carved — and from its centre pours a cold green fire that lights everything and warms nothing. A hooded figure kneels before it, and does not turn around.'\nThe KEEPER OF THE SUNLESS FLAME (reskinned Cult Fanatic) is flanked by two SKELETON altar guards. See the Keeper's hidden stats for the spell tactics. Pull up the Keeper's DM-only image ('A Hollow Thing') to show the party what's under the hood if they unmask it.\n\nTHE ALTAR / WIN CONDITION: the 'morning stone' is still inside the iron disc, smothered. A character adjacent to the altar can try to RELIGHT it as an action: DC 13 using Wisdom, Intelligence (Religion), or by burning a spell slot of 1st level or higher as fuel. Three successes (by anyone, across rounds) reignites the morning stone: the green flame gutters out, every skeleton collapses, and the Keeper is blinded and frightened until the end of its next turn. Relighting the stone is the adventure's true victory — a party can WIN by protecting the person at the altar rather than by dropping the Keeper.\nIf the Keeper dies before the stone is lit, the flame flares and all remaining skeletons get one last attack at advantage before falling."
+      "sort_order": 5,
+      "body": "▶ IN GAMETABLE: R → drag over the round chamber. Reveal The Keeper first (H) — kneeling, back turned — then Altar Guard L and R when they step out of the shadows. When they unmask it, Images tab → Show \"Under the Hood\" (players can't see it until you do).\n\nAREA 5 — THE SUNLESS SHRINE\nRead aloud: 'A broad round chamber. On a black altar sits a disc of iron where a sun is carved — and from its centre pours a cold green fire that lights everything and warms nothing. A hooded figure kneels before it, and does not turn around.'\nThe KEEPER OF THE SUNLESS FLAME (reskinned Cult Fanatic) is flanked by two SKELETON altar guards. See the Keeper's hidden stats for the spell tactics. If they unmask the Keeper, show the \"Under the Hood\" image (Images tab → Show).\n\nTHE ALTAR / WIN CONDITION: the 'morning stone' is still inside the iron disc, smothered. A character adjacent to the altar can try to RELIGHT it as an action: DC 13 using Wisdom, Intelligence (Religion), or by burning a spell slot of 1st level or higher as fuel. Three successes (by anyone, across rounds) reignites the morning stone: the green flame gutters out, every skeleton collapses, and the Keeper is blinded and frightened until the end of its next turn. Relighting the stone is the adventure's true victory — a party can WIN by protecting the person at the altar rather than by dropping the Keeper.\nIf the Keeper dies before the stone is lit, the flame flares and all remaining skeletons get one last attack at advantage before falling."
     },
     {
       "title": "⑥ Area 6: The Flooded Crypt (optional)",
       "visibility": "hidden",
-      "sort_order": 5,
-      "body": "AREA 6 — THE FLOODED CRYPT (optional)\nBlack water, knee to waist deep. The cult dumped what they couldn't use down here. No fixed encounter, but if the party is steamrolling, a lone STIRGE or a stray SKELETON can wade out of the dark.\nTreasure (DC 12 Investigation, or just wading in): a sealed clay jar holding a POTION OF HEALING (2d4+2) and a waterlogged prayer book; and, pinned under a slab, an OLD +1 MACE etched with a rising sun — perfect for finishing the skeletons, and a nice souvenir of the dungeon's one bright idea."
+      "sort_order": 6,
+      "body": "▶ IN GAMETABLE: R → drag over the flooded crypt (bottom). There are no tokens here; if you add a wandering stirge or skeleton, drag it from the Creatures tab onto the water.\n\nAREA 6 — THE FLOODED CRYPT (optional)\nBlack water, knee to waist deep. The cult dumped what they couldn't use down here. No fixed encounter, but if the party is steamrolling, a lone STIRGE or a stray SKELETON can wade out of the dark.\nTreasure (DC 12 Investigation, or just wading in): a sealed clay jar holding a POTION OF HEALING (2d4+2) and a waterlogged prayer book; and, pinned under a slab, an OLD +1 MACE etched with a rising sun — perfect for finishing the skeletons, and a nice souvenir of the dungeon's one bright idea."
     },
     {
       "title": "⑦ Rewards & Wrap-up",
       "visibility": "hidden",
-      "sort_order": 6,
+      "sort_order": 7,
       "body": "TREASURE SUMMARY\n- Warren: 11 gp, silver ring (25 gp), wooden sun-charm.\n- Crypt: Potion of Healing; +1 Mace (rising-sun).\n- The Keeper: an iron holy symbol of the sunless flame (worth 50 gp to the right buyer, cursed-feeling to everyone else) and the key fact that it was taking orders from something still asleep deeper down — your sequel hook.\n\nENDING: if the morning stone is relit, the hill's blight recedes within a day and the well runs clear. If the party only killed the Keeper and left the flame burning, they win the fight but the valley keeps dimming — come back next session.\n\nXP: roughly 700-900 XP of monsters; enough to carry four PCs from 2nd toward 3rd level in a single sitting."
     },
     {
       "title": "Credits & License (CC BY 4.0)",
       "visibility": "public",
-      "sort_order": 7,
+      "sort_order": 8,
       "body": "THE SUNLESS SHRINE — a free one-shot for GameTable.\n\nThis adventure's text, maps, tokens, and images are original works, released under the Creative Commons Attribution 4.0 International license (CC BY 4.0). You may copy, remix, and reuse them, including commercially, as long as you give credit.\n\nGame mechanics and the monster stat blocks (Giant Rat, Stirge, Giant Spider, Skeleton, Cult Fanatic) are from the System Reference Document 5.1 ('SRD 5.1') by Wizards of the Coast LLC, used under CC BY 4.0. The Keeper of the Sunless Flame is a reskinned SRD Cult Fanatic.\n\nRequired attribution for the SRD content:\n'This work includes material from the System Reference Document 5.1 (SRD 5.1) by Wizards of the Coast LLC, available at https://dnd.wizards.com/resources/systems-reference-document, licensed under the Creative Commons Attribution 4.0 International License: https://creativecommons.org/licenses/by/4.0/legalcode.'\n\nNot for resale as an official D&D product. GameTable and this adventure are unofficial Fan Content / compatible-with-5E material and are not affiliated with or endorsed by Wizards of the Coast."
     }
   ],
@@ -363,6 +369,11 @@
     {
       "name": "The Warning Glyph",
       "image": "handouts/warning-glyph.png",
+      "is_shared": false
+    },
+    {
+      "name": "Under the Hood — the Keeper unmasked (show in Area 5)",
+      "image": "handouts/keeper-unmasked.png",
       "is_shared": false
     }
   ]

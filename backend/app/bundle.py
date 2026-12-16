@@ -432,8 +432,12 @@ def pack_folder(src_dir: str, out_zip: str) -> None:
     with open(manifest_path, encoding="utf-8") as fh:
         json.load(fh)  # validate JSON early
     with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-        for root, _dirs, files in os.walk(src_dir):
+        for root, dirs, files in os.walk(src_dir):
+            # Skip caches and hidden files (e.g. __pycache__/, .DS_Store) — not bundle content.
+            dirs[:] = sorted(d for d in dirs if not d.startswith((".", "__")))
             for fn in sorted(files):
+                if fn.startswith(".") or fn.endswith((".pyc", ".pyo")):
+                    continue
                 full = os.path.join(root, fn)
                 rel = os.path.relpath(full, src_dir).replace(os.sep, "/")
                 zf.write(full, rel)
