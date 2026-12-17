@@ -205,8 +205,8 @@ export const api = {
     }),
 
   // --- Dice ---
-  dmRoll: (campaignId: string, formula: string, visibility: string) =>
-    request<DiceRoll>(`/campaigns/${campaignId}/roll`, { method: "POST", body: JSON.stringify({ formula, visibility }) }),
+  dmRoll: (campaignId: string, formula: string, visibility: string, label?: string) =>
+    request<DiceRoll>(`/campaigns/${campaignId}/roll`, { method: "POST", body: JSON.stringify({ formula, visibility, label }) }),
   dmDiceLog: (campaignId: string) => request<DiceRoll[]>(`/campaigns/${campaignId}/dice`),
 
   // --- Seats (DM view: who has claimed which character) ---
@@ -261,9 +261,9 @@ export const api = {
     request<Creature>(`/play/creatures/${creatureId}?share_token=${encodeURIComponent(shareToken)}`, {}, false),
   playerNotes: (shareToken: string) => request<Note[]>(`/play/notes?share_token=${encodeURIComponent(shareToken)}`, {}, false),
   playerDiceLog: (shareToken: string) => request<DiceRoll[]>(`/play/dice?share_token=${encodeURIComponent(shareToken)}`, {}, false),
-  playerRoll: (shareToken: string, formula: string, visibility: string, player_name: string) =>
+  playerRoll: (shareToken: string, formula: string, visibility: string, player_name: string, label?: string) =>
     request<DiceRoll>(`/play/roll?share_token=${encodeURIComponent(shareToken)}`, {
       method: "POST",
-      body: JSON.stringify({ formula, visibility, player_name }),
+      body: JSON.stringify({ formula, visibility, player_name, label }),
     }, false),
 };

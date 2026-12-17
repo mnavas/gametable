@@ -47,7 +47,9 @@ Press **?** at any time for every keyboard shortcut.
   to uncover an area; press **C** (Cover) and drag to hide an area again. The options bar
   also has **Reveal all** and **Cover all**. Every fog change can be undone with
   **Ctrl+Z** (or the toast's **Undo** button). You always see the whole map — fog shows as
-  a dim tint — while players see only the revealed regions.
+  a dim tint — while players see only the revealed regions. Their view is framed on the
+  revealed area and the fog runs past the map's edges, so they can't tell how big the map
+  is; when you reveal more, their view widens to include it (unless they've moved it).
 
 Pan by dragging empty space, zoom with the wheel or **+ / −**, and press **0** to fit the map.
 
@@ -109,8 +111,12 @@ contribute, set one of your own creatures to *Bestiary* in its editor.
 
 Use the **Dice** panel:
 
-- Click a die (**d4 … d100**) to roll it straight away, or type a formula (`2d6+3`,
-  `1d20+5`) and press **Roll** / Enter.
+- Build the roll, then press **🎲 Roll** (or Enter): click dice to add them (right-click
+  removes one), set the **Bonus** with − / + or by typing, or type any formula —
+  `2d6 + 1d4 + 3` mixes dice fine.
+- **☆ Save** rolls you make often with a name ("Goblin scimitar", "Fireball"); they stay
+  at the top of the panel for this campaign. Click to load, **▶** to roll at once. The name
+  shows in the log.
 - The newest roll is shown large; a natural 20 is green and a natural 1 is red.
 - **Public** rolls appear in the shared log everyone sees.
 - Turn on **🤫 Secret** to roll privately — only you see the result. Players can roll

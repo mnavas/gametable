@@ -126,7 +126,14 @@ export interface DiceRoll {
   roller_type: string;
   roller_name: string;
   formula: string;
-  detail: { rolls: number[]; modifier: number; total: number; [k: string]: unknown };
+  detail: {
+    rolls: number[];
+    modifier: number;
+    total: number;
+    groups?: { count: number; sides: number; sign: number; rolls: number[] }[];
+    label?: string;
+    [k: string]: unknown;
+  };
   total: number;
   visibility: string;
   created_at: string;

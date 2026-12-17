@@ -81,7 +81,8 @@ index.html          Landing page (GitHub Pages)
 - Shared **bestiary**: contribute a creature's public content for any DM to copy (hidden stats stay private)
 - Player share link → player view (map mode + handout/gallery mode)
 - Players **pick a character** from the shared link (taken ones lock out); they drag only their own token
-- Shared dice roller with public and private/silent rolls
+- Shared dice roller with public and private/silent rolls: build a roll by clicking dice,
+  a bonus stepper, mixed formulas (`2d6 + 1d4 + 3`), and named saved rolls ("Sword attack")
 - Live WebSocket sync with server-side permission filtering
 - **Export / import a campaign as a `.zip`** — build it at home, run it at the table
 - A **free, ready-to-run one-shot** included (CC BY 4.0, SRD-only)

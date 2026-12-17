@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.2 — 2026-12-17 · Dice builder, fog that keeps its secrets
+
+### Dice
+- **Build, then roll.** Clicking a die now adds it to the roll instead of rolling at once;
+  a count badge shows how many. Right-click or Shift-click takes one away. A tray shows the
+  dice as pictures, and clicking one there removes it. **🎲 Roll** (or Enter) rolls.
+- **Dice pictures.** Each die has its own shape and colour (d4 triangle … d20 icosahedron),
+  used on the buttons, in the tray, on saved rolls and next to every result in the log.
+- **Bonus stepper.** − / + buttons, or click the number and type it (↑ / ↓ work too).
+- **Mixed formulas.** The roller accepts several dice groups and numbers:
+  `2d20 + 1d6 - 1d4 + 3`, `d8`, `d%`. Typed and built formulas stay in sync. The log shows
+  each group's rolls separately.
+- **Saved rolls.** ☆ Save a roll with a name ("Sword attack", "Sword damage"). Saved rolls
+  sit at the top of the panel: click to load and tweak, ▶ to roll at once, ✕ to remove
+  (with Undo). They're kept in the browser, one list per character (players) or campaign (DM).
+  The name is sent with the roll and shown in everyone's log.
+- API: roll requests take an optional `label`; the roll's `detail` gains `groups` and
+  `label`. The old `rolls` / `modifier` / `count` / `sides` keys are still there.
+
+### Map
+- **Players' view is framed on what's been revealed,** not the whole map, and fog now runs
+  past the map's edges. Players can't tell how big the hidden map is, even zoomed out.
+  When the DM reveals more, the player view widens to include it, unless the player has
+  moved the camera. **0** frames everything explored.
+
 ## 0.2.1 — 2026-12-16 · The Sunless Shrine, ready for the new UI
 
 ### Adventure

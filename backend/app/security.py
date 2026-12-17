@@ -50,9 +50,10 @@ def generate_share_token() -> str:
 
 # --- Dice ------------------------------------------------------------------
 
-_DICE_RE = re.compile(r"^\s*(\d*)d(\d+)\s*([+-]\s*\d+)?\s*$", re.IGNORECASE)
+_TERM_RE = re.compile(r"([+-]?)\s*(?:(\d*)d(\d+|%)|(\d+))", re.IGNORECASE)
 _MAX_DICE = 100
 _MAX_SIDES = 1000
+_MAX_TERMS = 20
 
 
 class DiceError(ValueError):
@@ -60,31 +61,52 @@ class DiceError(ValueError):
 
 
 def roll_formula(formula: str) -> dict:
-    """Parse and roll a simple formula like '2d6+3'. Returns a detail dict.
+    """Parse and roll a formula: dice groups and flat numbers joined by + or -.
 
-    Kept deliberately small for v1 (single dice group + flat modifier). Extend
-    to multi-group formulas later.
+    Examples: "1d20+5", "2d6+1d4-1", "d%" (= d100), "3d8 + 2d6 + 4".
+    Returns a detail dict. ``groups`` lists each dice group with its rolls; the
+    older keys (count, sides, rolls, modifier) stay for clients that predate it.
     """
-    m = _DICE_RE.match(formula)
-    if not m:
+    text = re.sub(r"\s*([+-])\s*", r"\1", formula.strip())
+    if any(ch.isspace() for ch in text):
         raise DiceError(f"Unsupported dice formula: {formula!r}")
+    if not text:
+        raise DiceError("Empty dice formula")
 
-    count = int(m.group(1)) if m.group(1) else 1
-    sides = int(m.group(2))
-    modifier = int(m.group(3).replace(" ", "")) if m.group(3) else 0
+    groups: list[dict] = []
+    modifier = 0
+    pos = 0
+    for n, m in enumerate(_TERM_RE.finditer(text)):
+        if m.start() != pos or (n > 0 and not m.group(1)):
+            raise DiceError(f"Unsupported dice formula: {formula!r}")
+        pos = m.end()
+        sign = -1 if m.group(1) == "-" else 1
+        if m.group(3):  # dice term
+            count = int(m.group(2)) if m.group(2) else 1
+            sides = 100 if m.group(3) == "%" else int(m.group(3))
+            if not (1 <= count <= _MAX_DICE):
+                raise DiceError(f"Dice count must be 1..{_MAX_DICE}")
+            if not (2 <= sides <= _MAX_SIDES):
+                raise DiceError(f"Dice sides must be 2..{_MAX_SIDES}")
+            groups.append({"count": count, "sides": sides, "sign": sign,
+                           "rolls": [secrets.randbelow(sides) + 1 for _ in range(count)]})
+        else:
+            modifier += sign * int(m.group(4))
+        if n + 1 > _MAX_TERMS:
+            raise DiceError(f"At most {_MAX_TERMS} terms in a formula")
+    if pos != len(text) or not groups:
+        raise DiceError(f"Unsupported dice formula: {formula!r}")
+    if sum(g["count"] for g in groups) > _MAX_DICE:
+        raise DiceError(f"At most {_MAX_DICE} dice per roll")
 
-    if not (1 <= count <= _MAX_DICE):
-        raise DiceError(f"Dice count must be 1..{_MAX_DICE}")
-    if not (2 <= sides <= _MAX_SIDES):
-        raise DiceError(f"Dice sides must be 2..{_MAX_SIDES}")
-
-    rolls = [secrets.randbelow(sides) + 1 for _ in range(count)]
-    total = sum(rolls) + modifier
+    total = modifier + sum(g["sign"] * sum(g["rolls"]) for g in groups)
+    first = groups[0]
     return {
         "formula": formula.strip(),
-        "count": count,
-        "sides": sides,
+        "groups": groups,
+        "count": first["count"],
+        "sides": first["sides"],
+        "rolls": [r for g in groups for r in g["rolls"]],
         "modifier": modifier,
-        "rolls": rolls,
         "total": total,
     }

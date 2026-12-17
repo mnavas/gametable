@@ -821,7 +821,8 @@ export default function DMSessionPage() {
               rolls={rolls}
               me={viewers.find((v) => v.is_dm)?.name}
               secretHint="Secret roll — only you see it"
-              onRoll={(f, v) => api.dmRoll(campaignId, f, v)}
+              storageKey={`gametable_dice_dm_${campaignId}`}
+              onRoll={(f, v, label) => api.dmRoll(campaignId, f, v, label)}
             />
           </section>
         </aside>

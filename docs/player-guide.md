@@ -28,9 +28,12 @@ to switch or **Leave**. Once you've claimed a character, you can **drag its toke
 ## The map
 
 - You see the map **as your DM has revealed it** — unexplored areas stay dark until
-  they uncover them.
+  they uncover them. The view opens framed on what you've explored, so the dark gives
+  nothing away — not even how big the map is.
+- When your DM reveals a new area, the view widens to include it — unless you've moved
+  the view yourself, in which case it stays put.
 - **Pan** by dragging an empty area; **zoom** with the scroll wheel or the **− / +**
-  buttons (bottom right); press **0** to fit the whole map.
+  buttons (bottom right); press **0** to frame everything you've explored.
 - **Tokens** are the circles on the map — characters, monsters, and NPCs. They move
   in real time as your DM (or you) move them.
 - Once you've **claimed a character** (above), you can **drag your own token** to move
@@ -62,10 +65,20 @@ notes stay with the DM; you only ever see the ones they've chosen to share.)
 
 ## Rolling dice
 
-In the **Dice** panel:
+In the **Dice** panel you build a roll first, then press **🎲 Roll** when it looks right:
 
-- Tap a die to roll it straight away, or type a formula like `2d6+3` or `1d20+5` and
-  press **Roll**.
+- **Click a die** (d4 … d100) to add one to the roll — click d20 twice for 2d20. The
+  number on the die shows how many you've added. **Right-click** (or Shift-click) a die to
+  take one away, or click a die in the tray to remove that whole group.
+- **Bonus:** use **−** / **+** to lower or raise it, or click the number and type it
+  (the ↑ / ↓ keys work too).
+- You can also **type the formula** directly — `1d20 + 5`, `2d6 + 1d4 - 1` — mixing dice
+  is fine. Enter rolls it.
+- **☆ Save** a roll with a name — say **Sword attack** (`1d20 + 5`) and **Sword damage**
+  (`1d8 + 3`). Saved rolls sit at the top of the panel: click one to load it (tweak it if
+  you need to, then Roll), or press its **▶** to roll it straight away. Everyone sees the
+  name in the log — "Brakka · Sword attack". Saved rolls live in this browser, one list
+  per character.
 - A normal roll shows up in the shared log for the **whole table** to see. Natural 20s
   glow green; natural 1s red.
 - Switch on **🤫 Secret** to roll **in secret** — only you (and your DM) see the result.

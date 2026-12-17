@@ -345,6 +345,7 @@ class SeatReleaseRequest(BaseModel):
 class RollRequest(BaseModel):
     formula: str = Field(min_length=1, max_length=120)  # e.g. "2d20+5", "1d8-1"
     visibility: str = "public"  # public | private
+    label: str | None = Field(default=None, max_length=60)  # e.g. "Sword attack"
 
 
 class PlayerRollRequest(RollRequest):

@@ -134,6 +134,8 @@ async def dm_roll(
         detail = roll_formula(payload.formula)
     except DiceError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+    if payload.label and payload.label.strip():
+        detail["label"] = payload.label.strip()
 
     roll = DiceRoll(
         campaign_id=campaign.id,

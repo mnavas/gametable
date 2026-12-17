@@ -159,3 +159,62 @@ button { font: inherit; }
 
 /* ---------- Scrollbars ---------- */
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+/* ---------------------------------------------------------------- dice --- */
+.die-btn {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 0 4px; background: var(--surface-2); color: var(--muted);
+  border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer;
+  font-size: 11px; font-weight: 600; user-select: none;
+  transition: background .12s, border-color .12s, color .12s, transform .08s;
+}
+.die-btn:hover { color: var(--die); border-color: var(--die); background: var(--surface-3); }
+.die-btn:active { transform: scale(.94); }
+.die-btn.has { color: var(--die); border-color: var(--die); background: color-mix(in srgb, var(--die) 10%, var(--surface-2)); }
+.die-count {
+  position: absolute; top: -6px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 9px; background: var(--die); color: #14141b; font-size: 10.5px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--surface);
+}
+.dice-tray {
+  display: flex; flex-direction: column; gap: 7px; padding: 8px;
+  background: var(--canvas); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.tray-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px 3px 5px;
+  background: color-mix(in srgb, var(--die) 12%, var(--surface-2)); color: var(--die);
+  border: 1px solid color-mix(in srgb, var(--die) 45%, transparent); border-radius: 999px;
+  font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.tray-chip .tray-x { opacity: 0; font-size: 10px; margin-left: 1px; transition: opacity .12s; }
+.tray-chip:hover .tray-x, .tray-chip:focus-visible .tray-x { opacity: .9; }
+.stepper {
+  display: inline-flex; align-items: stretch; border: 1px solid var(--line);
+  border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-2);
+}
+.stepper button {
+  width: 28px; background: transparent; color: var(--text); border: 0; cursor: pointer;
+  font-size: 16px; font-weight: 700; line-height: 1;
+}
+.stepper button:hover:not(:disabled) { background: var(--surface-3); }
+.stepper button:disabled { opacity: .4; cursor: not-allowed; }
+.stepper input {
+  width: 48px; text-align: center; background: var(--surface); color: var(--text);
+  border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line);
+  font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; padding: 5px 0;
+}
+.stepper input:focus { outline: none; background: var(--canvas); box-shadow: inset 0 0 0 1px var(--accent); }
+.saved-roll {
+  display: flex; align-items: center; gap: 2px; border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--surface-2);
+  transition: border-color .12s, background .12s;
+}
+.saved-roll:hover { border-color: var(--line-strong); }
+.saved-roll[data-active] { border-color: var(--accent); background: var(--accent-soft); }
+.saved-roll-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+  background: transparent; border: 0; color: var(--text); cursor: pointer; font: inherit; font-size: 12.5px;
+}
+.saved-roll-go { color: var(--accent-text); font-size: 11px; }
+.saved-roll-x { opacity: 0; font-size: 11px; transition: opacity .12s; }
+.saved-roll:hover .saved-roll-x, .saved-roll-x:focus-visible { opacity: .8; }

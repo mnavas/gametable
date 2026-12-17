@@ -392,7 +392,8 @@ export default function PlayerPage() {
             <DicePanel
               rolls={rolls}
               me={playerName.trim() || claim?.name}
-              onRoll={(f, v) => api.playerRoll(token, f, v, playerName.trim() || claim?.name || "Player")}
+              storageKey={`gametable_dice_${token}_${claim?.seat_id ?? "guest"}`}
+              onRoll={(f, v, label) => api.playerRoll(token, f, v, playerName.trim() || claim?.name || "Player", label)}
             />
           </section>
         </aside>

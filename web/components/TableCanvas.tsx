@@ -64,6 +64,9 @@ export default function TableCanvas({
   const imgCache = useRef<Map<string, HTMLImageElement>>(new Map());
   const hoverRef = useRef<string | null>(null);
   const fittedFor = useRef<string | null>(null);
+  /** Player view: has the player panned/zoomed since the last fit? Then don't re-fit on reveals. */
+  const userMoved = useRef(false);
+  const lastBoxKey = useRef<string>("null");
 
   // Latest props for event handlers / draw (avoid stale closures).
   const P = useRef({ map, tokens, isDM, tool, selectedId, isOwn, tokenImage, canMoveToken });
@@ -92,14 +95,41 @@ export default function TableCanvas({
     return { w: m?.width || img?.naturalWidth || 0, h: m?.height || img?.naturalHeight || 0 };
   }
 
-  /** Fit the whole map in view. Returns false if there's nothing to fit yet. */
+  /** Bounding box of everything revealed, clipped to the map. null when nothing is. */
+  function revealedBox(): { x: number; y: number; w: number; h: number } | null {
+    const ms = mapSize();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r of P.current.map?.fog?.revealed ?? []) {
+      const ax = Math.max(0, r.x), ay = Math.max(0, r.y);
+      const bx = Math.min(ms.w, r.x + r.w), by = Math.min(ms.h, r.y + r.h);
+      if (bx <= ax || by <= ay) continue;
+      x0 = Math.min(x0, ax); y0 = Math.min(y0, ay); x1 = Math.max(x1, bx); y1 = Math.max(y1, by);
+    }
+    return x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  }
+
+  /**
+   * Fit the map in view. Players only ever get the revealed part framed, so the
+   * camera never gives away how big the hidden map is. Returns false if there's
+   * nothing to fit yet.
+   */
   function fit(): boolean {
     const { w, h } = cssSize();
     const ms = mapSize();
     if (!w || !h || !ms.w || !ms.h) return false;
     const pad = 48;
-    const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, Math.min((w - pad * 2) / ms.w, (h - pad * 2) / ms.h)));
-    camRef.current = { scale, panX: (w - ms.w * scale) / 2, panY: (h - ms.h * scale) / 2 };
+    let box = { x: 0, y: 0, w: ms.w, h: ms.h };
+    let maxScale = MAX_SCALE;
+    if (!P.current.isDM) {
+      const r = revealedBox();
+      // Nothing revealed yet: frame an arbitrary map-sized patch of fog.
+      box = r ?? { x: 0, y: 0, w: w, h: h };
+      maxScale = 1.5; // a single small room shouldn't fill the screen with giant pixels
+    }
+    const scale = Math.max(MIN_SCALE, Math.min(maxScale, Math.min((w - pad * 2) / box.w, (h - pad * 2) / box.h)));
+    camRef.current = { scale, panX: (w - box.w * scale) / 2 - box.x * scale, panY: (h - box.h * scale) / 2 - box.y * scale };
+    userMoved.current = false;
+    lastBoxKey.current = JSON.stringify(revealedBox());
     setZoomPct(Math.round(scale * 100));
     draw();
     return true;
@@ -116,6 +146,7 @@ export default function TableCanvas({
     const c = camRef.current;
     const before = toWorld(sx, sy);
     c.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, c.scale * factor));
+    userMoved.current = true;
     c.panX = sx - before.x * c.scale;
     c.panY = sy - before.y * c.scale;
     setZoomPct(Math.round(c.scale * 100));
@@ -336,7 +367,9 @@ export default function TableCanvas({
     f.setTransform(c.scale * dpr, 0, 0, c.scale * dpr, c.panX * dpr, c.panY * dpr);
     f.globalCompositeOperation = "source-over";
     f.fillStyle = isDM ? "rgba(8,8,14,0.55)" : "rgb(8,8,12)";
-    f.fillRect(0, 0, mapW, mapH);
+    // Players: fog runs past the map's edges too, so its outline (= its size) never shows.
+    if (isDM) f.fillRect(0, 0, mapW, mapH);
+    else f.fillRect(-1e5, -1e5, 2e5 + mapW, 2e5 + mapH);
     f.globalCompositeOperation = "destination-out";
     f.fillStyle = "#000";
     for (const s of revealed) {
@@ -397,6 +430,14 @@ export default function TableCanvas({
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Player view: when the DM reveals more, re-frame — unless the player has moved the camera.
+  useEffect(() => {
+    if (isDM || !map || fittedFor.current !== map.id) return;
+    const key = JSON.stringify(revealedBox());
+    if (key !== lastBoxKey.current && !userMoved.current) fit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map?.fog, isDM]);
 
   // Zoom keys: + / - / 0 (fit).
   useEffect(() => {
@@ -463,6 +504,7 @@ export default function TableCanvas({
 
     if (d.mode === "pan") {
       const c = camRef.current;
+      userMoved.current = true;
       c.panX += sx - d.startSX;
       c.panY += sy - d.startSY;
       d.startSX = sx;
@@ -567,7 +609,7 @@ export default function TableCanvas({
       {map && (
         <div className="floating" style={{ position: "absolute", right: 12, bottom: 12, display: "flex", alignItems: "center", gap: 2, padding: 3 }}>
           <button className="icon-btn" title="Zoom out (−)" onClick={() => zoomCenter(1 / 1.2)}>−</button>
-          <button className="btn btn-ghost btn-sm" title="Fit map to screen (0)" onClick={() => fit()} style={{ minWidth: 54 }}>
+          <button className="btn btn-ghost btn-sm" title={isDM ? "Fit map to screen (0)" : "Fit the explored area to screen (0)"} onClick={() => fit()} style={{ minWidth: 54 }}>
             {zoomPct}%
           </button>
           <button className="icon-btn" title="Zoom in (+)" onClick={() => zoomCenter(1.2)}>+</button>
