@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.4 — 2026-12-17 · Phone fixes
+
+- **Players' token art went missing on phones.** The character picker loads each hero's
+  picture as a plain image; the map then asked for the same picture in CORS mode, and the
+  browser refused its cached copy. Heroes showed as plain coloured discs. The map no longer
+  uses CORS mode for pictures (it never reads pixels back).
+- **"InvalidStateError: drawImage" when opening the Dice tab on a phone.** The hidden map
+  shrank to 0×0 and still tried to draw its fog layer. The map now skips drawing while hidden.
+
 ## 0.2.3 — 2026-12-17 · Play from any device
 
 ### Invite players

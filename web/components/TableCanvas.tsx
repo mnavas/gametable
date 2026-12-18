@@ -168,7 +168,6 @@ export default function TableCanvas({
     if (!url) return;
     setMapLoading(true);
     const img = new Image();
-    img.crossOrigin = "anonymous";
     img.onload = () => {
       mapImgRef.current = img;
       setMapLoading(false);
@@ -179,13 +178,15 @@ export default function TableCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map?.id, map?.image_path]);
 
+  // Images load without crossOrigin on purpose: the canvas never reads pixels back, and a
+  // CORS-mode request fails when the browser already cached the same picture from a plain
+  // <img> (e.g. the character picker) — tokens then lost their art on phones.
   function loadToken(url: string): HTMLImageElement {
     const cache = imgCache.current;
     let img = cache.get(url);
     if (!img) {
       img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => draw();
+        img.onload = () => draw();
       img.src = url;
       cache.set(url, img);
     }
@@ -219,7 +220,8 @@ export default function TableCanvas({
   // --- Drawing --------------------------------------------------------------
   function draw() {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    // Hidden (e.g. the Dice tab on a phone): nothing to draw, and a 0×0 canvas can't be composited.
+    if (!canvas || !canvas.width || !canvas.height) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const { map, tokens, isDM, selectedId, isOwn, tokenImage } = P.current;
@@ -403,7 +405,7 @@ export default function TableCanvas({
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(layer, 0, 0);
+    if (layer.width && layer.height) ctx.drawImage(layer, 0, 0);
   }
 
   // Redraw when inputs change.
