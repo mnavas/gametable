@@ -34,7 +34,15 @@ docker compose up --build     # db :5433, api :8001, web :3000
 ```
 
 - API docs: http://localhost:8001/docs
-- Web app: http://localhost:3000
+- Web app: http://localhost:3000 — when it's ready the web container prints both links:
+
+  ```
+  GameTable is ready
+  On this computer:  http://localhost:3000
+  On your network:   http://192.168.1.20:3000   (players' phones, tablets, laptops)
+  ```
+
+  The network link appears once `HOST_LAN_IP` is set in `.env` (see below).
 - First registered account becomes the server admin.
 
 ### Playing with phones and laptops at home

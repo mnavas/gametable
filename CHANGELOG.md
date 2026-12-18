@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.6 — 2026-12-18 · Startup links
+
+- When the web app is ready, its log prints **On this computer** (`http://localhost:3000`)
+  and **On your network** (`http://<HOST_LAN_IP>:3000`) — the link to give players. Next's
+  own "Network:" line shows the container's address, which other devices can't open. The
+  port follows `WEB_PORT`.
+
 ## 0.2.5 — 2026-12-17 · Players roll in the open
 
 - The **🤫 Secret** toggle is gone from the player view; the DM keeps it. The server now

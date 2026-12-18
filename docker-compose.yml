@@ -38,6 +38,9 @@ services:
     build: ./web
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8001}
+      # Only used for the startup message's "On your network" link
+      HOST_LAN_IP: ${HOST_LAN_IP:-}
+      PUBLIC_PORT: ${WEB_PORT:-3000}
     ports:
       - "${WEB_PORT:-3000}:3000"
     depends_on:
