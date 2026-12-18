@@ -84,7 +84,6 @@ In the **Dice** panel you build a roll first, then press **🎲 Roll** when it l
   per character.
 - A normal roll shows up in the shared log for the **whole table** to see. Natural 20s
   glow green; natural 1s red.
-- Switch on **🤫 Secret** to roll **in secret** — only you (and your DM) see the result.
 
 ---
 

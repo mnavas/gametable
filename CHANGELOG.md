@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5 — 2026-12-17 · Players roll in the open
+
+- The **🤫 Secret** toggle is gone from the player view; the DM keeps it. The server now
+  records every player roll as public, whatever the request says.
+
 ## 0.2.4 — 2026-12-17 · Phone fixes
 
 - **Players' token art went missing on phones.** The character picker loads each hero's

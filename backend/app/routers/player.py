@@ -252,7 +252,7 @@ async def player_roll(
         formula=payload.formula,
         detail=detail,
         total=detail["total"],
-        visibility=payload.visibility if payload.visibility in ("public", "private") else "public",
+        visibility="public",  # players roll in the open; only the DM rolls in secret
     )
     db.add(roll)
     db.commit()

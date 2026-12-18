@@ -119,8 +119,8 @@ Use the **Dice** panel:
   shows in the log.
 - The newest roll is shown large; a natural 20 is green and a natural 1 is red.
 - **Public** rolls appear in the shared log everyone sees.
-- Turn on **🤫 Secret** to roll privately — only you see the result. Players can roll
-  secretly too; their secret rolls come to you but not to the rest of the table.
+- Turn on **🤫 Secret** to roll privately — only you see the result. Players' rolls are
+  always public.
 
 ---
 

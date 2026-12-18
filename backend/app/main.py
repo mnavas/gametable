@@ -39,7 +39,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="GameTable API", version="0.2.4", lifespan=lifespan)
+app = FastAPI(title="GameTable API", version="0.2.5", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

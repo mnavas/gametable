@@ -29,7 +29,7 @@ interface Props {
   onRoll: (formula: string, visibility: "public" | "private", label?: string) => Promise<unknown>;
   /** Who "you" are in the log (highlights your own rolls). */
   me?: string;
-  /** Text for the secret toggle's tooltip. */
+  /** Text for the secret toggle's tooltip. Leave out to hide the toggle (players). */
   secretHint?: string;
   /** Where saved rolls live in this browser (one list per campaign / character). */
   storageKey: string;
@@ -102,7 +102,7 @@ function loadSaved(key: string): SavedRoll[] {
 
 // ------------------------------------------------------------------ panel ---
 
-export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint = "Secret roll — only you and the DM see it" }: Props) {
+export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }: Props) {
   const { toast } = useUI();
   const [formula, setFormula] = useState("");
   const [label, setLabel] = useState<string | null>(null); // name of the saved roll loaded into the builder
@@ -168,7 +168,7 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint = 
     setBusy(true);
     setError(null);
     try {
-      await onRoll(buildFormula(p).replace(/\s+/g, ""), secret ? "private" : "public", name);
+      await onRoll(buildFormula(p).replace(/\s+/g, ""), secret && secretHint ? "private" : "public", name);
     } catch {
       setError(`Couldn't roll “${f}”. Try something like 1d20 + 5 or 2d6.`);
     } finally {
@@ -369,16 +369,18 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint = 
           >
             <span className="ellipsis">🎲 Roll{rollLabel ? ` ${rollLabel}` : ""}</span>
           </button>
-          <button
-            type="button"
-            className={`btn ${secret ? "active" : ""}`}
-            onClick={() => setSecret((v) => !v)}
-            title={secretHint}
-            aria-pressed={secret}
-            style={{ padding: "7px 9px" }}
-          >
-            {secret ? "🤫 Secret" : "🤫"}
-          </button>
+          {secretHint && (
+            <button
+              type="button"
+              className={`btn ${secret ? "active" : ""}`}
+              onClick={() => setSecret((v) => !v)}
+              title={secretHint}
+              aria-pressed={secret}
+              style={{ padding: "7px 9px" }}
+            >
+              {secret ? "🤫 Secret" : "🤫"}
+            </button>
+          )}
         </div>
       )}
       {error && <div className="small" style={{ color: "#ffb4b4" }}>{error}</div>}
