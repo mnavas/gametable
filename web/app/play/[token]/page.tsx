@@ -21,7 +21,21 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return copy;
 }
 
-type View = "map" | "image" | "notes";
+/** "table" (name, who's here, dice) is its own tab on phones; beside the map elsewhere. */
+type View = "map" | "image" | "notes" | "table";
+
+const NARROW = "(max-width: 760px)";
+function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW);
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
 
 export default function PlayerPage() {
   const { token } = useParams<{ token: string }>();
@@ -35,6 +49,8 @@ export default function PlayerPage() {
   const [activeImage, setActiveImage] = useState<GalleryImage | null>(null);
   const [seatId, setSeatId] = useState<string | null>(null);
   const [rolls, setRolls] = useState<DiceRoll[]>([]);
+  const narrow = useNarrow();
+  const [seenRollId, setSeenRollId] = useState<string | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
   const [unreadNotes, setUnreadNotes] = useState(false);
   const [view, setView] = useState<View>("map");
@@ -211,6 +227,13 @@ export default function PlayerPage() {
     setView(v);
     if (v === "notes") setUnreadNotes(false);
   }
+  // On a wide screen the table panel is always beside the map: no "table" view there.
+  const shown: View = view === "table" && !narrow ? "map" : view;
+  const tablePanelVisible = !narrow || shown === "table";
+  useEffect(() => {
+    if (tablePanelVisible && rolls[0]) setSeenRollId(rolls[0].id);
+  }, [tablePanelVisible, rolls]);
+  const newRoll = !!rolls[0] && rolls[0].id !== seenRollId && !tablePanelVisible;
 
   async function pickSeat(seat: Seat) {
     if (seat.claimed) return;
@@ -284,14 +307,14 @@ export default function PlayerPage() {
   const claimedSeat = claim ? seats.find((s) => s.id === claim.seat_id) : null;
 
   return (
-    <div style={{ display: "grid", gridTemplateRows: "52px 1fr", height: "100vh", overflow: "hidden" }}>
-      <header style={topbar}>
+    <div style={{ display: "grid", gridTemplateRows: narrow ? "auto 1fr" : "52px 1fr", height: "100dvh", overflow: "hidden" }}>
+      <header style={narrow ? { ...topbar, flexWrap: "wrap", rowGap: 6, padding: "6px 8px" } : topbar}>
         <Logo size={24} />
-        <h1 className="ellipsis" style={{ fontSize: 16, margin: 0, maxWidth: 280 }} title={campaignName}>{campaignName}</h1>
-        <div className="tabs" style={{ marginLeft: 12 }}>
-          <button className={`tab ${view === "map" ? "active" : ""}`} onClick={() => openView("map")} style={{ padding: "5px 12px" }}>🗺 Map</button>
+        <h1 className="ellipsis" style={{ fontSize: narrow ? 14 : 16, margin: 0, maxWidth: narrow ? "none" : 280, flex: narrow ? 1 : undefined, minWidth: 0 }} title={campaignName}>{campaignName}</h1>
+        <div className="tabs" style={narrow ? { order: 10, width: "100%" } : { marginLeft: 12 }}>
+          <button className={`tab ${shown === "map" ? "active" : ""}`} onClick={() => openView("map")} style={{ padding: "5px 12px" }}>🗺 Map</button>
           <button
-            className={`tab ${view === "image" ? "active" : ""}`}
+            className={`tab ${shown === "image" ? "active" : ""}`}
             onClick={() => openView("image")}
             disabled={!activeImage}
             title={activeImage ? activeImage.name : "The DM isn't showing an image right now"}
@@ -300,7 +323,7 @@ export default function PlayerPage() {
             🖼 Handout{activeImage && view !== "image" && <span className="dot" style={{ background: "var(--accent)", marginLeft: 4 }} />}
           </button>
           <button
-            className={`tab ${view === "notes" ? "active" : ""}`}
+            className={`tab ${shown === "notes" ? "active" : ""}`}
             onClick={() => openView("notes")}
             disabled={notes.length === 0}
             title={notes.length ? "Notes the DM shared" : "No notes shared yet"}
@@ -309,8 +332,13 @@ export default function PlayerPage() {
             📜 Notes {notes.length > 0 && <span className="count">{notes.length}</span>}
             {unreadNotes && <span className="dot" style={{ background: "var(--accent)", marginLeft: 2 }} />}
           </button>
+          {narrow && (
+            <button className={`tab ${shown === "table" ? "active" : ""}`} onClick={() => openView("table")} style={{ padding: "5px 12px" }} title="Dice and who's at the table">
+              🎲 Dice{newRoll && <span className="dot" style={{ background: "var(--accent)", marginLeft: 4 }} />}
+            </button>
+          )}
         </div>
-        <div style={{ flex: 1 }} />
+        {!narrow && <div style={{ flex: 1 }} />}
         <ConnectionDot status={status} />
         {seats.length > 0 &&
           (claim ? (
@@ -321,16 +349,16 @@ export default function PlayerPage() {
               ) : (
                 <span className="dot" style={{ background: claim.color }} />
               )}
-              {claim.name}
+              {!narrow && claim.name}
             </button>
           ) : (
-            <button className="btn btn-primary" onClick={() => setShowPicker(true)}>🎭 Pick your character</button>
+            <button className="btn btn-primary" onClick={() => setShowPicker(true)}>{narrow ? "🎭 Pick" : "🎭 Pick your character"}</button>
           ))}
       </header>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 300px", minHeight: 0 }}>
-        <main style={{ position: "relative", background: "var(--canvas)", minWidth: 0 }}>
-          {view === "notes" ? (
+      <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 300px", minHeight: 0 }}>
+        <main style={{ position: "relative", background: "var(--canvas)", minWidth: 0, display: narrow && shown === "table" ? "none" : undefined }}>
+          {shown === "notes" ? (
             <div style={{ position: "absolute", inset: 0, overflowY: "auto", padding: "28px 24px" }}>
               <div style={{ maxWidth: 680, margin: "0 auto", display: "grid", gap: 16 }}>
                 {notes.map((n) => (
@@ -341,7 +369,7 @@ export default function PlayerPage() {
                 ))}
               </div>
             </div>
-          ) : view === "image" && activeImage ? (
+          ) : shown === "image" && activeImage ? (
             <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 20 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={mediaUrl(activeImage.image_path) ?? ""} alt={activeImage.name} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 8, boxShadow: "0 20px 50px rgba(0,0,0,.5)" }} />
@@ -352,9 +380,11 @@ export default function PlayerPage() {
           ) : map ? (
             <>
               <TableCanvas map={map} tokens={tokens} isDM={false} isOwn={isOwn} tokenImage={(t) => (t.creature_id ? art[t.creature_id] ?? null : null)} canMoveToken={isOwn} onTokenMove={(id, x, y) => send({ type: "token_move", token_id: id, x, y })} onTokenClick={onTokenClick} />
-              <div className="floating small muted" style={{ position: "absolute", left: 12, bottom: 12, padding: "7px 12px", maxWidth: "70%" }}>
+              <div className="floating small muted" style={{ position: "absolute", left: 12, bottom: 12, padding: "7px 12px", maxWidth: "70%", display: narrow ? "none" : undefined }}>
                 {myToken
-                  ? <>Drag <strong style={{ color: "var(--ok)" }}>{myToken.label}</strong> (green ring) to move · click any token for details</>
+                  ? narrow
+                    ? <>Drag <strong style={{ color: "var(--ok)" }}>{myToken.label}</strong> to move · tap a token for details</>
+                    : <>Drag <strong style={{ color: "var(--ok)" }}>{myToken.label}</strong> (green ring) to move · click any token for details</>
                   : claim
                     ? `${claim.name} isn't on this map yet — the DM will place you.`
                     : seats.length
@@ -371,7 +401,7 @@ export default function PlayerPage() {
           )}
         </main>
 
-        <aside style={{ background: "var(--surface)", borderLeft: "1px solid var(--line)", padding: 12, display: "flex", flexDirection: "column", gap: 16, minHeight: 0, overflow: "hidden" }}>
+        <aside style={{ background: "var(--surface)", borderLeft: narrow ? "none" : "1px solid var(--line)", padding: 12, display: tablePanelVisible ? "flex" : "none", flexDirection: "column", gap: 16, minHeight: 0, overflow: "hidden" }}>
           <section>
             <label className="label" htmlFor="pname" style={{ display: "block", marginBottom: 6 }}>Your name</label>
             <input id="pname" className="input" value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder="So the DM knows who's who" style={{ width: "100%" }} />

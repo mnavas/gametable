@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BestiaryBrowser from "../../../components/BestiaryBrowser";
 import CreatureEditor from "../../../components/CreatureEditor";
 import DicePanel from "../../../components/DicePanel";
+import InvitePopover from "../../../components/InvitePopover";
 import NotesEditor from "../../../components/NotesEditor";
 import { snapToGrid, type CanvasTool } from "../../../components/TableCanvas";
 import { ConnectionDot, Logo, ShortcutSheet, friendlyError, isTyping, useUI } from "../../../components/ui";
@@ -1036,88 +1037,6 @@ function TablePresence({ viewers, seats, onReset, onInvite }: { viewers: Viewer[
           No players yet — invite them →
         </button>
       )}
-    </div>
-  );
-}
-
-function InvitePopover({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {
-  const { toast, confirm } = useUI();
-  const [url, setUrl] = useState<string | null>(null);
-  const [linkId, setLinkId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-
-  const build = (token: string) => `${window.location.origin}/play/${token}`;
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const links = await api.listShareLinks(campaignId);
-        let link = links.find((l) => !l.revoked);
-        if (!link) link = await api.createShareLink(campaignId, "Table link");
-        setUrl(build(link.token));
-        setLinkId(link.id);
-      } catch (err) {
-        setError(friendlyError(err, "Couldn't get a table link."));
-      }
-    })();
-  }, [campaignId]);
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.(".overlay")) onClose();
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [onClose]);
-
-  const copy = async () => {
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast("Table link copied — paste it in your group chat", { kind: "ok" });
-    } catch {
-      toast("Couldn't copy automatically — select the link and copy it.", { kind: "error" });
-    }
-  };
-
-  const replace = async () => {
-    const ok = await confirm({
-      title: "Make a new table link?",
-      body: "The current link stops working. Anyone using it is disconnected until you send them the new one.",
-      confirmLabel: "Replace link",
-      danger: true,
-    });
-    if (!ok) return;
-    try {
-      if (linkId) await api.revokeShareLink(campaignId, linkId);
-      const link = await api.createShareLink(campaignId, "Table link");
-      setUrl(build(link.token));
-      setLinkId(link.id);
-      toast("New table link ready — the old one no longer works", { kind: "ok" });
-    } catch (err) {
-      toast(friendlyError(err, "Couldn't replace the link."), { kind: "error" });
-    }
-  };
-
-  return (
-    <div ref={ref} className="floating" style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", width: 380, padding: 16, zIndex: 40 }}>
-      <p style={{ margin: "0 0 4px", fontWeight: 650 }}>Invite players</p>
-      <p className="muted small" style={{ margin: "0 0 12px" }}>
-        Anyone with this link joins as a player — no account needed. They pick their character when they arrive.
-      </p>
-      {error ? (
-        <p className="small" style={{ color: "#ffb4b4" }}>{error}</p>
-      ) : (
-        <div style={{ display: "flex", gap: 6 }}>
-          <input className="input" readOnly value={url ?? "Getting link…"} onFocus={(e) => e.target.select()} style={{ flex: 1, width: 0, fontSize: 12.5 }} />
-          <button className="btn btn-primary" onClick={copy} disabled={!url} autoFocus>Copy</button>
-        </div>
-      )}
-      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12 }}>
-        {url ? <a className="small" href={url} target="_blank" rel="noreferrer">Open player view ↗</a> : <span />}
-        <button className="btn btn-ghost btn-sm" onClick={replace} disabled={!url} title="Revoke this link and make a new one">Replace link…</button>
-      </div>
     </div>
   );
 }

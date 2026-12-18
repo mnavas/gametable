@@ -13,6 +13,12 @@ class Settings(BaseSettings):
 
     media_dir: str = "media"
     cors_origins: str = "http://localhost:3000"
+    # Also accept pages opened from a private/home-network address (192.168.x, 10.x,
+    # 172.16-31.x, *.local) on any port, so phones on the same Wi-Fi can join.
+    cors_allow_lan: bool = True
+    # This computer's address on the home network, for share links. Docker can't see
+    # it, so set it in .env (e.g. HOST_LAN_IP=192.168.1.20). Comma-separated is fine.
+    host_lan_ip: str = ""
 
     # Registration policy: "open" | "invite" | "closed"
     allow_registration: str = "open"

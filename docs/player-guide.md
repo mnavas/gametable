@@ -8,7 +8,10 @@ Your Dungeon Master sent you a GameTable link. Here's everything you need — th
 ## Joining
 
 Open the link your DM gave you (it looks like `https://.../play/xxxxxxxx`) in any
-modern browser — on a laptop, tablet, or phone. You're in. Your **name** goes in the
+modern browser — on a laptop, tablet, or phone — or **scan the QR code** your DM shows
+you with your phone's camera. You're in. On a phone, the map gets the whole screen;
+your dice and who's at the table are under the **🎲 Dice** tab (a dot appears there when
+someone rolls). Your **name** goes in the
 side panel (or in the character picker) so the rest of the table knows who you are; it's
 remembered next time. The **Live** dot at the top tells you you're connected.
 

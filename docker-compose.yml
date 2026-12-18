@@ -23,6 +23,7 @@ services:
       MEDIA_DIR: /media
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-open}
+      HOST_LAN_IP: ${HOST_LAN_IP:-}
     volumes:
       - media-data:/media
       - ./backend:/app

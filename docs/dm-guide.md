@@ -147,6 +147,16 @@ so everything you need to run them is right here.
 
 - Click **Invite players** (or press **I**) and then **Copy**. The link looks like
   `https://your-server/play/<token>`; the same link stays valid until you replace it.
+- **Players join from:** pick **📶 Other devices** (the default) so the link works on
+  phones and other laptops. The address box takes your computer's home-network address
+  (`192.168.1.20`), a name (`mypc.local`) or an online address
+  (`https://game.example.com`):
+  - **Find it** looks the address up (from `HOST_LAN_IP` in `.env`, or your computer).
+  - GameTable **checks** every address you type: ✓ means it answers there.
+  - **Save** remembers it for next time.
+  - **💻 This computer only** gives a `localhost` link — handy for testing, useless for others.
+- **Scan to join:** the QR code opens the table on a phone in one go. **Show it big** puts
+  it full screen for a TV or a laptop facing the table.
 - Send it to your players. They open it — **no account, no install** — and land in the
   player view, seeing only the revealed map, visible tokens, and whatever you're showing.
 - **Replace link…** stops the old link working (anyone using it is disconnected) and

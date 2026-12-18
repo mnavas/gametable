@@ -9,7 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
+from .routers.network import LAN_ORIGIN_RE
 from .routers import (
+    network,
     auth,
     bestiary,
     bundle,
@@ -37,17 +39,19 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="GameTable API", version="0.2.2", lifespan=lifespan)
+app = FastAPI(title="GameTable API", version="0.2.3", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
+    allow_origin_regex=LAN_ORIGIN_RE if settings.cors_allow_lan else None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 app.include_router(auth.router)
+app.include_router(network.router)
 app.include_router(campaigns.router)
 app.include_router(bundle.router)
 app.include_router(maps.router)

@@ -37,6 +37,34 @@ docker compose up --build     # db :5433, api :8001, web :3000
 - Web app: http://localhost:3000
 - First registered account becomes the server admin.
 
+### Playing with phones and laptops at home
+
+`localhost` only works on the computer running GameTable. In **Invite players**, choose
+**📶 Other devices**: GameTable fills in this computer's home-network address
+(e.g. `192.168.1.20`), checks that it answers, and gives you the link plus a **QR code**
+players can scan. Docker can't see that address by itself, so either type it once and
+press **Save**, or put it in `.env` so it's always found:
+
+```bash
+HOST_LAN_IP=192.168.1.20      # find it with: hostname -I   (Mac: ipconfig getifaddr en0)
+```
+
+Nothing else to configure: a page opened at that address talks to the API on the same
+address, and the API accepts home-network addresses (192.168.x, 10.x, *.local). If a phone
+can't connect, check your firewall lets in ports 3000 and 8001.
+
+### Running it online
+
+Point a hostname at your server (ideally behind a reverse proxy with HTTPS), then in `.env`:
+
+```bash
+NEXT_PUBLIC_API_URL=https://api.game.example.com   # the API's public address
+CORS_ORIGINS=https://game.example.com              # the site's public address
+```
+
+Rebuild the web image after changing `NEXT_PUBLIC_API_URL` (it's baked in at build time).
+In **Invite players**, type `https://game.example.com` as the address and Save.
+
 The schema is managed by **Alembic**; `docker compose` runs `alembic upgrade head`
 before the API starts. For a non-Docker run, apply migrations first:
 

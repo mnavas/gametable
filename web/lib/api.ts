@@ -15,7 +15,31 @@ import type {
   User,
 } from "./types";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001";
+/** The API address the app was built with (NEXT_PUBLIC_API_URL). */
+export const CONFIGURED_API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001").replace(/\/$/, "");
+
+const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])$/i;
+export const isLoopback = (hostname: string) => LOOPBACK.test(hostname);
+
+/**
+ * Where the API is for a page opened at `pageUrl`. Built with a localhost API (the
+ * home default), a page opened at 192.168.1.20:3000 or mypc.local talks to the API on
+ * that same host — so phones on the Wi-Fi work without rebuilding. A real public API
+ * address (online installs) is used as is.
+ */
+export function apiUrlFor(pageUrl: { hostname: string; protocol: string }): string {
+  try {
+    const api = new URL(CONFIGURED_API_URL);
+    if (!isLoopback(api.hostname) || isLoopback(pageUrl.hostname)) return CONFIGURED_API_URL;
+    api.hostname = pageUrl.hostname;
+    if (pageUrl.protocol === "https:") api.protocol = "https:";
+    return api.origin;
+  } catch {
+    return CONFIGURED_API_URL;
+  }
+}
+
+export const API_URL = typeof window === "undefined" ? CONFIGURED_API_URL : apiUrlFor(window.location);
 
 const TOKEN_KEY = "gametable_token";
 
@@ -215,6 +239,7 @@ export const api = {
     request<Seat>(`/campaigns/${campaignId}/seats/${seatId}/reset`, { method: "POST" }),
 
   // --- Share links ---
+  networkAddresses: () => request<{ addresses: string[]; source: string | null; in_docker: boolean }>(`/network/addresses`),
   listShareLinks: (campaignId: string) => request<ShareLink[]>(`/campaigns/${campaignId}/share-links`),
   createShareLink: (campaignId: string, label = "") =>
     request<ShareLink>(`/campaigns/${campaignId}/share-links`, { method: "POST", body: JSON.stringify({ label, kind: "shared" }) }),

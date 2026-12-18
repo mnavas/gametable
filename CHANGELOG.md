@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.3 — 2026-12-17 · Play from any device
+
+### Invite players
+- **Links that work on other devices.** "Players join from" chooses between
+  **📶 Other devices** (default) and **💻 This computer only** (localhost, with a warning).
+  The address box takes a home-network IP, a hostname (`mypc.local`) or an online address
+  (`https://game.example.com`).
+  - **Find it** fills in this computer's address: from `HOST_LAN_IP` in `.env`, or detected
+    when the API isn't in Docker, or from the browser.
+  - Every address is **checked**: GameTable says whether the page and the API answer there.
+  - **Save** remembers the address for future invites.
+- **QR code.** Scan to join; **Show it big** opens a full-screen version for the table.
+
+### Network
+- A page opened at a home-network address or hostname talks to the API on that same
+  host, so phones work with the default `NEXT_PUBLIC_API_URL=http://localhost:8001`.
+  A public API address is used as is.
+- The API accepts requests from home-network addresses (192.168.x, 10.x, 172.16–31.x,
+  `*.local`) as well as `CORS_ORIGINS` (`CORS_ALLOW_LAN=false` turns that off).
+- New `GET /network/addresses` and `HOST_LAN_IP` setting (passed through Docker Compose).
+
+### Player view on phones
+- On narrow screens the map takes the whole screen; your name, who's at the table and the
+  dice move to a **🎲 Dice** tab, with a dot when someone rolls. The header wraps instead of
+  running off the screen.
+
 ## 0.2.2 — 2026-12-17 · Dice builder, fog that keeps its secrets
 
 ### Dice
