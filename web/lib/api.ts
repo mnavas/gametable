@@ -1,5 +1,7 @@
 // Typed REST client for the GameTable API.
 import type {
+  Card,
+  CardLocation,
   BestiaryEntry,
   Campaign,
   Creature,
@@ -115,6 +117,10 @@ async function request<T>(path: string, opts: RequestInit = {}, auth = true): Pr
   return (await res.json()) as T;
 }
 
+function playPath(path: string, shareToken: string, claimToken?: string | null): string {
+  return `${path}?share_token=${encodeURIComponent(shareToken)}` + (claimToken ? `&claim_token=${encodeURIComponent(claimToken)}` : "");
+}
+
 interface AuthResponse {
   access_token: string;
   user: User;
@@ -210,6 +216,26 @@ export const api = {
     return request<Creature>(`/creatures/${creatureId}/${kind}-image`, { method: "PUT", body: fd });
   },
 
+  // --- Cards (DM side: sees every card, secrets included) ---
+  listCards: (campaignId: string) => request<Card[]>(`/campaigns/${campaignId}/cards`),
+  createCard: (campaignId: string, data: Partial<Card>) =>
+    request<Card>(`/campaigns/${campaignId}/cards`, { method: "POST", body: JSON.stringify(data) }),
+  updateCard: (campaignId: string, cardId: string, data: Partial<Card>) =>
+    request<Card>(`/campaigns/${campaignId}/cards/${cardId}`, { method: "PATCH", body: JSON.stringify(data) }),
+  moveCard: (campaignId: string, cardId: string, location: CardLocation, holderSeatId?: string | null) =>
+    request<Card>(`/campaigns/${campaignId}/cards/${cardId}/move`, { method: "POST", body: JSON.stringify({ location, holder_seat_id: holderSeatId ?? null }) }),
+  duplicateCard: (campaignId: string, cardId: string) =>
+    request<Card>(`/campaigns/${campaignId}/cards/${cardId}/duplicate`, { method: "POST" }),
+  uploadCardImage: (campaignId: string, cardId: string, file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request<Card>(`/campaigns/${campaignId}/cards/${cardId}/image`, { method: "PUT", body: fd });
+  },
+  clearCardImage: (campaignId: string, cardId: string) =>
+    request<Card>(`/campaigns/${campaignId}/cards/${cardId}/image`, { method: "DELETE" }),
+  deleteCard: (campaignId: string, cardId: string) =>
+    request<void>(`/campaigns/${campaignId}/cards/${cardId}`, { method: "DELETE" }),
+
   // --- Notes (DM-authored; hidden = DM-only, public = player handout) ---
   listNotes: (campaignId: string) => request<Note[]>(`/campaigns/${campaignId}/notes`),
   createNote: (campaignId: string, data: Partial<Note>) =>
@@ -285,6 +311,21 @@ export const api = {
   playerCreature: (shareToken: string, creatureId: string) =>
     request<Creature>(`/play/creatures/${creatureId}?share_token=${encodeURIComponent(shareToken)}`, {}, false),
   playerNotes: (shareToken: string) => request<Note[]>(`/play/notes?share_token=${encodeURIComponent(shareToken)}`, {}, false),
+  // --- Cards, player side: share link + (optional) the character this browser plays ---
+  playerCards: (shareToken: string, claimToken?: string | null) => request<Card[]>(playPath("/play/cards", shareToken, claimToken), {}, false),
+  playerCreateCard: (shareToken: string, claimToken: string | null | undefined, data: Partial<Card>) =>
+    request<Card>(playPath("/play/cards", shareToken, claimToken), { method: "POST", body: JSON.stringify(data) }, false),
+  playerUpdateCard: (shareToken: string, claimToken: string | null | undefined, cardId: string, data: Partial<Card>) =>
+    request<Card>(playPath(`/play/cards/${cardId}`, shareToken, claimToken), { method: "PATCH", body: JSON.stringify(data) }, false),
+  playerMoveCard: (shareToken: string, claimToken: string | null | undefined, cardId: string, to: "me" | "party" | "seat" | "dm", seatId?: string) =>
+    request<Card>(playPath(`/play/cards/${cardId}/move`, shareToken, claimToken), { method: "POST", body: JSON.stringify({ to, seat_id: seatId ?? null }) }, false),
+  playerCardImage: (shareToken: string, claimToken: string | null | undefined, cardId: string, file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request<Card>(playPath(`/play/cards/${cardId}/image`, shareToken, claimToken), { method: "PUT", body: fd }, false);
+  },
+  playerDeleteCard: (shareToken: string, claimToken: string | null | undefined, cardId: string) =>
+    request<void>(playPath(`/play/cards/${cardId}`, shareToken, claimToken), { method: "DELETE" }, false),
   playerDiceLog: (shareToken: string) => request<DiceRoll[]>(`/play/dice?share_token=${encodeURIComponent(shareToken)}`, {}, false),
   playerRoll: (shareToken: string, formula: string, visibility: string, player_name: string, label?: string) =>
     request<DiceRoll>(`/play/roll?share_token=${encodeURIComponent(shareToken)}`, {

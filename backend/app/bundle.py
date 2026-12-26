@@ -3,7 +3,7 @@
 A bundle is a plain .zip with a human-authorable layout, so a DM can build one
 at home (or by hand) and import it at the table on another server:
 
-    bundle.json            manifest (campaign + maps + creatures + notes + gallery)
+    bundle.json            manifest (campaign + maps + creatures + notes + gallery + cards)
     maps/<file>            battlemap images                 (public)
     tokens/<file>          creature token art               (public)
     portraits/<file>       creature display images          (public, shown on click)
@@ -91,7 +91,7 @@ def export_campaign(db: "Session", campaign: "Campaign") -> bytes:
     from sqlalchemy import select
 
     from . import storage
-    from .models import Creature, GalleryImage, Map, Note, PlayerSeat, Token
+    from .models import Card, Creature, GalleryImage, Map, Note, PlayerSeat, Token
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -205,6 +205,22 @@ def export_campaign(db: "Session", campaign: "Campaign") -> bytes:
                 "is_shared": g.is_shared,
             })
 
+        # Cards keep where they are: the DM's deck, the party table, or a
+        # character's pack (by seat key). Secret rows and DM notes travel too:
+        # a bundle is the DM's own file.
+        cards = db.scalars(
+            select(Card).where(Card.campaign_id == campaign.id).order_by(Card.sort_order, Card.created_at)
+        ).all()
+        cards_j = [{
+            "kind": c.kind, "title": c.title, "tagline": c.tagline, "body": c.body,
+            "fields": c.fields or [], "dm_notes": c.dm_notes,
+            "image": media.add("cards", c.image_path, c.title),
+            "location": c.location,
+            "holder": seat_keys.get(c.holder_seat_id) if c.holder_seat_id else None,
+            "made_by": seat_keys.get(c.created_by_seat_id) if c.created_by_seat_id else None,
+            "sort_order": c.sort_order,
+        } for c in cards]
+
         manifest = {
             "format": BUNDLE_FORMAT,
             "version": BUNDLE_VERSION,
@@ -216,6 +232,7 @@ def export_campaign(db: "Session", campaign: "Campaign") -> bytes:
             "maps": maps_j,
             "notes": notes_j,
             "gallery": gallery_j,
+            "cards": cards_j,
         }
         zf.writestr(MANIFEST_NAME, json.dumps(manifest, indent=2, ensure_ascii=False))
 
@@ -258,7 +275,7 @@ def _read_member(zf: zipfile.ZipFile, name: str) -> bytes:
 def import_bundle(db: "Session", user: "User", data: bytes, name_override: str | None = None) -> "Campaign":
     """Create a brand-new campaign owned by `user` from a bundle .zip."""
     from . import storage
-    from .models import Campaign, Creature, GalleryImage, Map, Note, PlayerSeat, Token
+    from .models import Card, Campaign, Creature, GalleryImage, Map, Note, PlayerSeat, Token
 
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
@@ -286,7 +303,8 @@ def import_bundle(db: "Session", user: "User", data: bytes, name_override: str |
     maps_j = manifest.get("maps") or []
     notes_j = manifest.get("notes") or []
     gallery_j = manifest.get("gallery") or []
-    total = len(seats_j) + len(creatures_j) + len(maps_j) + len(notes_j) + len(gallery_j) + sum(
+    cards_j = manifest.get("cards") or []
+    total = len(seats_j) + len(creatures_j) + len(maps_j) + len(notes_j) + len(gallery_j) + len(cards_j) + sum(
         len(m.get("tokens") or []) for m in maps_j if isinstance(m, dict)
     )
     if total > _MAX_ENTITIES:
@@ -412,6 +430,34 @@ def import_bundle(db: "Session", user: "User", data: bytes, name_override: str |
             name=str(gj.get("name", "Image"))[:200],
             image_path=pub(gj.get("image")) or "",
             is_shared=bool(gj.get("is_shared", False)),
+        ))
+
+    for order, kj in enumerate(cards_j):
+        if not isinstance(kj, dict):
+            continue
+        kind = str(kj.get("kind", "item"))
+        location = str(kj.get("location", "dm"))
+        holder = seat_key_to_id.get(kj.get("holder")) if kj.get("holder") else None
+        if location not in ("dm", "party", "seat") or (location == "seat" and not holder):
+            location, holder = ("party", None) if location == "seat" else ("dm", None)
+        fields = [
+            {"label": str(f.get("label", ""))[:60], "value": str(f.get("value", ""))[:300],
+             "secret": bool(f.get("secret", False))}
+            for f in (kj.get("fields") or [])[:40] if isinstance(f, dict)
+        ]
+        db.add(Card(
+            campaign_id=campaign.id,
+            kind=kind if kind in ("item", "quest", "spell", "clue", "other") else "other",
+            title=str(kj.get("title", "Card"))[:200] or "Card",
+            tagline=str(kj.get("tagline", ""))[:200],
+            body=str(kj.get("body", ""))[:20000],
+            fields=fields,
+            dm_notes=str(kj.get("dm_notes", ""))[:20000],
+            image_path=pub(kj.get("image")),
+            location=location,
+            holder_seat_id=holder if location == "seat" else None,
+            created_by_seat_id=seat_key_to_id.get(kj.get("made_by")) if kj.get("made_by") else None,
+            sort_order=int(kj.get("sort_order", order) or order),
         ))
 
     if active_target:

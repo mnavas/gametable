@@ -143,7 +143,38 @@ so everything you need to run them is right here.
 
 ---
 
-## 9. Invite your players
+## 9. Cards: items, quests, spells and clues
+
+Open the **Cards** tab. Click a kind next to **New** (🎁 item, 📜 quest, ✨ spell, 🔍 clue,
+🃏 other) and fill in the card: a title, a short line under it ("Potion · common"), what the
+players read, and **details** such as *Damage*, *Reward* or *Weight*. The chips under the
+details suggest the usual ones for each kind. Add art with **🖼 Add art**.
+
+**Secrets.** Click 👁 next to a detail to lock it 🔒: players never see it, but you do, on
+the same card. Use it for a selling price, a curse, or what a clue really points to. The
+**🔒 DM notes** box is for anything else only you should know. Switch the preview to
+**As players see it** to check what they'll get.
+
+**Where a card is**, chosen at the bottom of the editor:
+
+| Place | Who sees it |
+|---|---|
+| 🔒 **Your deck** | Only you. New cards start here. |
+| 👥 **Party table** | Every player. Any of them can take it into their pack. |
+| 🎒 **A character's pack** | That character's player (and you). |
+
+During play, hover a card in your deck and click **👥 Table** to share it at once, or open
+it and **Give to** the hero who picked it up. The list groups cards by place: party table,
+each pack, then your deck. Moves and deletes can be undone with **Ctrl+Z**. **Duplicate**
+makes another copy, e.g. a second potion.
+
+Players move cards too: they take from the table, give to each other, put cards back, or
+hand a used-up potion back to you. A toast tells you each time. They can also make their
+own cards for spells and gear; you see those in their pack, marked *made by*.
+
+---
+
+## 10. Invite your players
 
 - Click **Invite players** (or press **I**) and then **Copy**. The link looks like
   `https://your-server/play/<token>`; the same link stays valid until you replace it.
@@ -174,7 +205,7 @@ pre-gens ready to claim.
 
 See the [player guide](player-guide.md) for what your players will see.
 
-## 10. Take your game anywhere (export / import)
+## 11. Take your game anywhere (export / import)
 
 A whole campaign — maps, fog, tokens, your creature library (hidden stats and all),
 notes, and gallery — can travel as a single `.zip` **bundle**.
@@ -209,6 +240,8 @@ from the repo yourself, for a complete, ready-to-run adventure. You can also **h
 | Spring an ambush | Select the token → **H** to hide; **H** again to reveal |
 | Remove a token | Select it → **Del** (undo with **Ctrl+Z**) |
 | Show players a picture | Images tab → **Show** |
+| Hand out loot or a quest | Cards tab → hover the card → **👥 Table**, or open it → **Give to** |
+| Keep a price secret | Open the card → click 👁 next to the detail so it shows 🔒 |
 | Roll behind the screen | Dice → **🤫 Secret**, then roll |
 | Let players in | **Invite players** → **Copy**, send the link |
 | Let players run their own PCs | Send the link; they pick a character when they arrive |

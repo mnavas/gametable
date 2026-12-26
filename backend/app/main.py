@@ -15,6 +15,7 @@ from .routers import (
     auth,
     bestiary,
     bundle,
+    cards,
     campaigns,
     creatures,
     gallery,
@@ -39,7 +40,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="GameTable API", version="0.2.6", lifespan=lifespan)
+app = FastAPI(title="GameTable API", version="0.3.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -59,6 +60,7 @@ app.include_router(tokens.router)
 app.include_router(creatures.router)
 app.include_router(bestiary.router)
 app.include_router(notes.router)
+app.include_router(cards.router)
 app.include_router(gallery.router)
 app.include_router(seats.router)
 app.include_router(player.router)

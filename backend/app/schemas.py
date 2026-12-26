@@ -261,6 +261,106 @@ class NotePublic(ORMModel):
     body: str
 
 
+# --- Cards ------------------------------------------------------------------
+
+CARD_KINDS = ("item", "quest", "spell", "clue", "other")
+
+
+class CardField(BaseModel):
+    label: str = Field(default="", max_length=60)
+    value: str = Field(default="", max_length=300)
+    secret: bool = False
+
+
+class CardCreate(BaseModel):
+    kind: str = Field(default="item", pattern="^(item|quest|spell|clue|other)$")
+    title: str = Field(min_length=1, max_length=200)
+    tagline: str = Field(default="", max_length=200)
+    body: str = Field(default="", max_length=20000)
+    fields: list[CardField] = Field(default_factory=list, max_length=40)
+    dm_notes: str = Field(default="", max_length=20000)
+    location: str = Field(default="dm", pattern="^(dm|party|seat)$")
+    holder_seat_id: uuid.UUID | None = None
+    image_path: str | None = Field(default=None, max_length=500)  # art already in this campaign (undo a delete)
+
+
+class CardUpdate(BaseModel):
+    kind: str | None = Field(default=None, pattern="^(item|quest|spell|clue|other)$")
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    tagline: str | None = Field(default=None, max_length=200)
+    body: str | None = Field(default=None, max_length=20000)
+    fields: list[CardField] | None = Field(default=None, max_length=40)
+    dm_notes: str | None = Field(default=None, max_length=20000)
+
+
+class CardMove(BaseModel):
+    """Where a card goes: the DM's deck, the party table, or a character's pack."""
+    location: str = Field(pattern="^(dm|party|seat)$")
+    holder_seat_id: uuid.UUID | None = None
+
+
+class CardDM(ORMModel):
+    id: uuid.UUID
+    kind: str
+    title: str
+    tagline: str
+    body: str
+    fields: list[CardField]
+    dm_notes: str
+    image_path: str | None
+    location: str
+    holder_seat_id: uuid.UUID | None
+    created_by_seat_id: uuid.UUID | None
+    sort_order: int
+    updated_at: datetime
+
+
+class CardPublic(BaseModel):
+    """What a player receives: secret rows and the DM's notes are left out."""
+    id: uuid.UUID
+    kind: str
+    title: str
+    tagline: str
+    body: str
+    fields: list[CardField]
+    image_path: str | None
+    location: str
+    holder_seat_id: uuid.UUID | None
+    created_by_seat_id: uuid.UUID | None
+    updated_at: datetime
+
+    @classmethod
+    def from_card(cls, c) -> "CardPublic":
+        return cls(
+            id=c.id, kind=c.kind, title=c.title, tagline=c.tagline, body=c.body,
+            fields=[CardField(**f) for f in (c.fields or []) if not f.get("secret")],
+            image_path=c.image_path, location=c.location, holder_seat_id=c.holder_seat_id,
+            created_by_seat_id=c.created_by_seat_id, updated_at=c.updated_at,
+        )
+
+
+class PlayerCardCreate(BaseModel):
+    kind: str = Field(default="spell", pattern="^(item|quest|spell|clue|other)$")
+    title: str = Field(min_length=1, max_length=200)
+    tagline: str = Field(default="", max_length=200)
+    body: str = Field(default="", max_length=20000)
+    fields: list[CardField] = Field(default_factory=list, max_length=40)
+
+
+class PlayerCardUpdate(BaseModel):
+    kind: str | None = Field(default=None, pattern="^(item|quest|spell|clue|other)$")
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    tagline: str | None = Field(default=None, max_length=200)
+    body: str | None = Field(default=None, max_length=20000)
+    fields: list[CardField] | None = Field(default=None, max_length=40)
+
+
+class PlayerCardMove(BaseModel):
+    """A player's move: take from the party, give to a character, or put on the table."""
+    to: str = Field(pattern="^(me|party|seat|dm)$")
+    seat_id: uuid.UUID | None = None
+
+
 # --- Gallery ----------------------------------------------------------------
 
 class GalleryImageOut(ORMModel):

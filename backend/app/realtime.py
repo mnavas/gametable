@@ -78,6 +78,24 @@ class Hub:
         for conn in dead:
             await self.disconnect(campaign_id, conn)
 
+    async def broadcast_each(self, campaign_id: uuid.UUID, build) -> None:
+        """Send each connection its own message: `build(conn)` returns a dict, or
+        None to send that connection nothing. For data that differs per player
+        (cards in someone's pack)."""
+        room = self._rooms.get(campaign_id)
+        if not room:
+            return
+        dead: list[Connection] = []
+        for conn in list(room.connections):
+            try:
+                msg = build(conn)
+                if msg is not None:
+                    await conn.ws.send_json(msg)
+            except Exception:
+                dead.append(conn)
+        for conn in dead:
+            await self.disconnect(campaign_id, conn)
+
     def presence(self, campaign_id: uuid.UUID) -> list[dict]:
         room = self._rooms.get(campaign_id)
         if not room:

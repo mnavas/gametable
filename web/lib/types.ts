@@ -121,6 +121,42 @@ export interface Note {
   sort_order?: number;
 }
 
+export type CardKind = "item" | "quest" | "spell" | "clue" | "other";
+export type CardLocation = "dm" | "party" | "seat";
+
+export interface CardField {
+  label: string;
+  value: string;
+  secret: boolean; // DM-only row; never sent to players
+}
+
+export interface Card {
+  id: string;
+  kind: CardKind;
+  title: string;
+  tagline: string;
+  body: string;
+  fields: CardField[];
+  dm_notes?: string; // DM view only
+  image_path: string | null;
+  location: CardLocation;
+  holder_seat_id: string | null;
+  created_by_seat_id: string | null;
+  sort_order?: number;
+  updated_at: string;
+}
+
+/** What just happened to a card, sent along with the card list. */
+export interface CardEvent {
+  action: "new" | "edit" | "move" | "delete";
+  card_id: string | null;
+  title: string;
+  kind: CardKind;
+  by_seat_id: string | null; // null: the DM
+  from: { location: CardLocation; seat_id: string | null } | null;
+  to: { location: CardLocation; seat_id: string | null } | null;
+}
+
 export interface DiceRoll {
   id: string;
   roller_type: string;

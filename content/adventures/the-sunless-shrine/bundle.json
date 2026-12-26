@@ -309,13 +309,13 @@
       "title": "The Job — read this first",
       "visibility": "public",
       "sort_order": 0,
-      "body": "The village of Low Fallow is going dark. Three nights ago the old well turned black and bitter, the crops along the hill road started greying at the edges, and people who walk too close to the hill come home cold and won't say why.\n\nEveryone knows the story: under the hill is a shrine that once held a \"morning stone\", a light that kept the dark out of the valley. Someone has been going down there. Now something down there is going wrong.\n\nYou've been asked — or paid, or dared — to go in, find out what happened to the light, and put it right.\n\nHOW TO PLAY AT THIS TABLE\n• Pick your hero in the \"Choose your character\" window (your token gets a green ring).\n• Click your own token any time to see your character sheet.\n• Drag your token to move. Click other tokens to see what your character knows about them.\n• Roll dice on the right — tap a die, or type a formula like 1d20+4. Turn on 🤫 Secret for rolls only the DM should see.\n• The DM reveals the map as you explore. Anything you can't see yet is dark for a reason."
+      "body": "The village of Low Fallow is going dark. Three nights ago the old well turned black and bitter, the crops along the hill road started greying at the edges, and people who walk too close to the hill come home cold and won't say why.\n\nEveryone knows the story: under the hill is a shrine that once held a \"morning stone\", a light that kept the dark out of the valley. Someone has been going down there. Now something down there is going wrong.\n\nYou've been asked — or paid, or dared — to go in, find out what happened to the light, and put it right.\n\nHOW TO PLAY AT THIS TABLE\n• Pick your hero in the \"Choose your character\" window (your token gets a green ring).\n• Click your own token any time to see your character sheet.\n• Drag your token to move. Click other tokens to see what your character knows about them.\n• Roll dice on the right — tap a die, or type a formula like 1d20+4. Everyone sees the result.\n• Cards (🃏 tab): your quest is on the party table. Loot the party finds lands there too; take what your hero carries, or give it to a friend.\n• The DM reveals the map as you explore. Anything you can't see yet is dark for a reason."
     },
     {
       "title": "① Start Here — Running the One-Shot",
       "visibility": "hidden",
       "sort_order": 1,
-      "body": "THE SUNLESS SHRINE — a 2-3 hour Dungeons & Dragons 5e one-shot for four 2nd-level characters.\n\nPREMISE: Under a hill the locals won't name, a buried shrine once held a 'morning stone' that kept the dark out. A small cult found it, and in trying to wake an older, colder power they snuffed the stone's light. Now a sickly green 'sunless flame' burns on the altar, the shrine's dead rise, and the blight is creeping toward the valley. The party is sent (or lured) down to put the light out.\n\nHOOK (pick one): a missing sibling followed the cult down; the village well has gone black and bitter (this is what the players' briefing note leads with); a dying scholar pays the party to recover the morning stone.\n\nBEFORE THE SESSION (5 minutes)\n1. Click \"Invite players\" (top right) → Copy, and send the link to your group.\n2. Each player types their name and picks a hero: Brakka (fighter), Sister Veil (cleric), Pip (rogue), Orin (wizard). Their sheets are on their tokens — they click their own token to read it.\n3. The map is already on the table with only the entrance stair (Area 1) revealed. All monsters are placed and hidden from players.\n4. Players already have one note: \"The Job\", their briefing. Ask someone to read it aloud.\n\nRUNNING IT IN GAMETABLE\n• Reveal a room: press R and drag over it as the party walks in. C covers an area again; Ctrl+Z undoes a fog change.\n• Spring an encounter: click a monster token and press H — it appears on every player's screen. (Hidden tokens look faded with a dashed outline on your screen.)\n• Stat blocks: click a creature in the Creatures tab — its full SRD stat block is in the 🔒 secret notes. Players only ever see the public description.\n• Handouts: open the Images tab and click Show. \"The Warning Glyph\" is found in Area 3; \"Under the Hood\" is the Keeper unmasked (Area 5); the \"Explorer's Map\" is a reward for when they've mapped the place (or a mercy if they're lost). Click \"Back to map\" in the top bar when you're done.\n• Each area note below starts with a ▶ IN GAMETABLE line that lists exactly which tokens to reveal.\n• Someone picked the wrong hero? Hover them under \"At the table\" and click Free.\n\nSCALING: For four 1st-level PCs, cut the Hall of Bones to two skeletons (remove Skeleton 3 with Del) and give the Keeper 24 hp. For 4th-level PCs, double every group and let the Keeper start with spiritual weapon already up.\n\nTONE: quiet, cold, and wrong. The deeper they go, the less sound carries."
+      "body": "THE SUNLESS SHRINE — a 2-3 hour Dungeons & Dragons 5e one-shot for four 2nd-level characters.\n\nPREMISE: Under a hill the locals won't name, a buried shrine once held a 'morning stone' that kept the dark out. A small cult found it, and in trying to wake an older, colder power they snuffed the stone's light. Now a sickly green 'sunless flame' burns on the altar, the shrine's dead rise, and the blight is creeping toward the valley. The party is sent (or lured) down to put the light out.\n\nHOOK (pick one): a missing sibling followed the cult down; the village well has gone black and bitter (this is what the players' briefing note leads with); a dying scholar pays the party to recover the morning stone.\n\nBEFORE THE SESSION (5 minutes)\n1. Click \"Invite players\" (top right) → Copy, and send the link to your group.\n2. Each player types their name and picks a hero: Brakka (fighter), Sister Veil (cleric), Pip (rogue), Orin (wizard). Their sheets are on their tokens — they click their own token to read it.\n3. The map is already on the table with only the entrance stair (Area 1) revealed. All monsters are placed and hidden from players.\n4. Players already have one note: \"The Job\", their briefing. Ask someone to read it aloud.\n\nRUNNING IT IN GAMETABLE\n• Cards: the quest card \"Put the light back\" is already on the party table. Every treasure in this adventure waits in your deck (Cards tab, 🔒 Your deck) with its selling price locked 🔒 so only you see it. When the party finds one, click 👥 Table, or open it and give it straight to the hero who picked it up.\n• Reveal a room: press R and drag over it as the party walks in. C covers an area again; Ctrl+Z undoes a fog change.\n• Spring an encounter: click a monster token and press H — it appears on every player's screen. (Hidden tokens look faded with a dashed outline on your screen.)\n• Stat blocks: click a creature in the Creatures tab — its full SRD stat block is in the 🔒 secret notes. Players only ever see the public description.\n• Handouts: open the Images tab and click Show. \"The Warning Glyph\" is found in Area 3; \"Under the Hood\" is the Keeper unmasked (Area 5); the \"Explorer's Map\" is a reward for when they've mapped the place (or a mercy if they're lost). Click \"Back to map\" in the top bar when you're done.\n• Each area note below starts with a ▶ IN GAMETABLE line that lists exactly which tokens to reveal.\n• Someone picked the wrong hero? Hover them under \"At the table\" and click Free.\n\nSCALING: For four 1st-level PCs, cut the Hall of Bones to two skeletons (remove Skeleton 3 with Del) and give the Keeper 24 hp. For 4th-level PCs, double every group and let the Keeper start with spiritual weapon already up.\n\nTONE: quiet, cold, and wrong. The deeper they go, the less sound carries."
     },
     {
       "title": "② Areas 1-2: The Descent & the Warren",
@@ -375,6 +375,200 @@
       "name": "Under the Hood — the Keeper unmasked (show in Area 5)",
       "image": "handouts/keeper-unmasked.png",
       "is_shared": false
+    }
+  ],
+  "cards": [
+    {
+      "kind": "quest",
+      "title": "Put the light back",
+      "tagline": "Quest · Low Fallow",
+      "body": "The old well has turned black and bitter, the hill-road crops are greying, and the morning stone under the hill has gone out. Go down, find out why, and relight it.",
+      "fields": [
+        {
+          "label": "Given by",
+          "value": "The people of Low Fallow",
+          "secret": false
+        },
+        {
+          "label": "Reward",
+          "value": "The valley's thanks, and a hot meal at the mill",
+          "secret": false
+        },
+        {
+          "label": "The truth",
+          "value": "A cult snuffed the stone. Three successes at the altar (DC 13) relight it; that is the real victory.",
+          "secret": true
+        }
+      ],
+      "dm_notes": "If they only kill the Keeper and leave the green flame burning, the valley keeps dimming: a reason to come back.",
+      "image": null,
+      "location": "party",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 0
+    },
+    {
+      "kind": "item",
+      "title": "Damp belt-pouch",
+      "tagline": "Found in the Warren",
+      "body": "A cultist's pouch, soaked through and half-chewed by rats.",
+      "fields": [
+        {
+          "label": "Holds",
+          "value": "11 gp",
+          "secret": false
+        }
+      ],
+      "dm_notes": "",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 1
+    },
+    {
+      "kind": "item",
+      "title": "Greenish silver ring",
+      "tagline": "Trinket · found in the Warren",
+      "body": "Tarnished green, and a little colder than it should be.",
+      "fields": [
+        {
+          "label": "Weight",
+          "value": "—",
+          "secret": false
+        },
+        {
+          "label": "Sells for",
+          "value": "25 gp",
+          "secret": true
+        }
+      ],
+      "dm_notes": "Just a ring. Let them wonder.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 2
+    },
+    {
+      "kind": "item",
+      "title": "Wooden sun-charm",
+      "tagline": "Found in the Warren",
+      "body": "A child's charm: a hand-carved sun on a string, worn smooth by small fingers.",
+      "fields": [
+        {
+          "label": "Belongs to",
+          "value": "The miller's daughter, who followed the cult down the hill",
+          "secret": true
+        }
+      ],
+      "dm_notes": "A hook back to the village. Returning it earns a friend in Low Fallow.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 3
+    },
+    {
+      "kind": "clue",
+      "title": "The Warning Glyph",
+      "tagline": "Clue · on a half-eaten cultist",
+      "body": "A scrap of scripture, pressed into wax:\n“Let the cold sun keep what the warm one spent.”",
+      "fields": [
+        {
+          "label": "Found at",
+          "value": "The Webbed Gallery",
+          "secret": false
+        },
+        {
+          "label": "Points to",
+          "value": "The password: the skeletons in the Hall of Bones let anyone who speaks it pass.",
+          "secret": true
+        }
+      ],
+      "dm_notes": "",
+      "image": "handouts/warning-glyph.png",
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 4
+    },
+    {
+      "kind": "item",
+      "title": "Potion of Healing",
+      "tagline": "Potion · common",
+      "body": "A red liquid that glimmers when shaken. Drink it (an action) to regain hit points.",
+      "fields": [
+        {
+          "label": "Heals",
+          "value": "2d4 + 2",
+          "secret": false
+        },
+        {
+          "label": "Sells for",
+          "value": "25 gp",
+          "secret": true
+        }
+      ],
+      "dm_notes": "Found in a sealed clay jar in the Flooded Crypt.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 5
+    },
+    {
+      "kind": "item",
+      "title": "Rising-sun mace",
+      "tagline": "Weapon (mace) · uncommon",
+      "body": "An old +1 mace etched with a rising sun, pinned under a slab in the crypt. It feels warm in the hand.",
+      "fields": [
+        {
+          "label": "Damage",
+          "value": "1d6 + 1 bludgeoning",
+          "secret": false
+        },
+        {
+          "label": "Bonus",
+          "value": "+1 to hit",
+          "secret": false
+        },
+        {
+          "label": "Sells for",
+          "value": "250 gp",
+          "secret": true
+        }
+      ],
+      "dm_notes": "Skeletons are vulnerable to bludgeoning: reward whoever picks this up.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 6
+    },
+    {
+      "kind": "item",
+      "title": "Iron holy symbol",
+      "tagline": "Taken from the Keeper",
+      "body": "A sun disc of black iron on a heavy chain. Everyone who holds it feels watched.",
+      "fields": [
+        {
+          "label": "Weight",
+          "value": "1 lb",
+          "secret": false
+        },
+        {
+          "label": "Sells for",
+          "value": "50 gp, to the right buyer",
+          "secret": true
+        }
+      ],
+      "dm_notes": "The Keeper was taking orders from something still asleep deeper down. Your sequel hook.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 7
     }
   ]
 }

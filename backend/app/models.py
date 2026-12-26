@@ -129,6 +129,7 @@ class Campaign(Base):
         back_populates="campaign", cascade="all, delete-orphan", foreign_keys="GalleryImage.campaign_id"
     )
     seats: Mapped[list[PlayerSeat]] = relationship(back_populates="campaign", cascade="all, delete-orphan")
+    cards: Mapped[list[Card]] = relationship(back_populates="campaign", cascade="all, delete-orphan")
     share_links: Mapped[list[ShareLink]] = relationship(back_populates="campaign", cascade="all, delete-orphan")
 
 
@@ -270,6 +271,54 @@ class PlayerSeat(Base):
     created_at = _created_at()
 
     campaign: Mapped[Campaign] = relationship(back_populates="seats")
+
+
+class CardKind(str, enum.Enum):
+    item = "item"
+    quest = "quest"
+    spell = "spell"
+    clue = "clue"
+    other = "other"
+
+
+class CardLocation(str, enum.Enum):
+    dm = "dm"        # the DM's deck: no player sees it
+    party = "party"  # on the party table: every player sees it
+    seat = "seat"    # in one character's pack: that player (and the DM) see it
+
+
+class Card(Base):
+    """An item, quest, spell, clue… that can be handed around the table.
+
+    `fields` is a list of {label, value, secret}: secret rows (a selling price, a
+    curse) and `dm_notes` never leave the server for a player.
+    """
+    __tablename__ = "cards"
+
+    id = _uuid_pk()
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(20), default=CardKind.item.value, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    tagline: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    body: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    fields: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    dm_notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    image_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    location: Mapped[str] = mapped_column(String(10), default=CardLocation.dm.value, nullable=False)
+    holder_seat_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("player_seats.id", ondelete="SET NULL"), nullable=True
+    )
+    # None: the DM made it. Otherwise the character whose player made it.
+    created_by_seat_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("player_seats.id", ondelete="SET NULL"), nullable=True
+    )
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now, nullable=False)
+
+    campaign: Mapped[Campaign] = relationship(back_populates="cards")
 
 
 class ShareLink(Base):

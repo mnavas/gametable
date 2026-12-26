@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_owned_campaign
-from ..models import Campaign, PlayerSeat
+from ..models import Campaign, Card, PlayerSeat
 from ..schemas import SeatCreate, SeatDM
+from .cards import broadcast_cards
 from .player import broadcast_seats
 
 router = APIRouter(tags=["seats"])
@@ -67,6 +68,11 @@ async def reset_seat(
 async def delete_seat(
     seat_id: uuid.UUID, campaign: Campaign = Depends(get_owned_campaign), db: Session = Depends(get_db)
 ):
-    db.delete(_owned_seat(seat_id, campaign, db))
+    seat = _owned_seat(seat_id, campaign, db)
+    # what the character carried goes to the party table instead of vanishing
+    for card in db.scalars(select(Card).where(Card.holder_seat_id == seat.id)).all():
+        card.location, card.holder_seat_id = "party", None
+    db.delete(seat)
     db.commit()
     await broadcast_seats(campaign.id, db)
+    await broadcast_cards(db, campaign.id)

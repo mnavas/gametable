@@ -119,9 +119,14 @@ index.html          Landing page (GitHub Pages)
 - Players **pick a character** from the shared link (taken ones lock out); they drag only their own token
 - Shared dice roller with public and private/silent rolls: build a roll by clicking dice,
   a bonus stepper, mixed formulas (`2d6 + 1d4 + 3`), and named saved rolls ("Sword attack")
+- **Cards** for items, quests, spells and clues: the DM hands them out (party table or a
+  character's pack), players take and trade them and make their own; secret details like
+  a selling price stay with the DM
 - Live WebSocket sync with server-side permission filtering
 - **Export / import a campaign as a `.zip`** — build it at home, run it at the table
 - A **free, ready-to-run one-shot** included (CC BY 4.0, SRD-only)
+
+![A player's Cards tab: their pack and the party table](assets/screenshots/cards.png)
 
 ## A free adventure, included
 

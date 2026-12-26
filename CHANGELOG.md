@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.3.0 — 2026-12-25 · Cards
+
+Items, quests, spells and clues you can hand around the table.
+
+### For the DM
+- **A Cards tab** in the library. Make a card with one click on its kind (🎁 Item,
+  📜 Quest, ✨ Spell, 🔍 Clue, 🃏 Other): a title, a short line under it, a description,
+  art, and details like *Damage* or *Reward*, with suggestions for each kind.
+- **Secrets on a card.** Lock 🔒 any detail (a selling price, the curse, what the clue
+  really points to) and add **DM notes**. Locked parts never leave the server for a player.
+  The editor's **As players see it** preview shows exactly what they get.
+- **Where a card is:** in **your deck** (only you see it), on the **party table** (every
+  player sees it and can take it), or in a **character's pack** (that player sees it).
+  Put a card on the table straight from the list with **👥 Table**, or give it to a
+  character from the editor. Moves and deletes can be undone. **Duplicate** makes a
+  second potion.
+- **You hear what players do:** "Pip took the ring", "Pip gave the potion to Orin".
+
+### For players
+- **A 🃏 Cards tab**: your character's pack, and the party table. Take a card from the
+  table, give one you carry to another character, put it back on the table, or hand a
+  used-up potion back to the DM. A toast tells you when the DM gives you something or
+  puts something new on the table.
+- **Make your own cards** for spells, abilities and gear. They start in your pack; only
+  you (and the DM) see them until you share them.
+
+### Also
+- **The Sunless Shrine** comes with a deck: the quest is on the party table, and every
+  treasure waits in the DM's deck with its selling price locked.
+- Cards travel in campaign exports (`cards` in `bundle.json`; see `docs/BUNDLE_FORMAT.md`).
+- Removing a character puts what they carried on the party table.
+- Toasts on a phone use the whole width.
+- The player briefing in The Sunless Shrine no longer mentions secret rolls, which
+  players don't have since 0.2.5.
+
 ## 0.2.6 — 2026-12-18 · Startup links
 
 - When the web app is ready, its log prints **On this computer** (`http://localhost:3000`)

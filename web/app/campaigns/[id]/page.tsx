@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BestiaryBrowser from "../../../components/BestiaryBrowser";
+import { CardEditor, KINDS, KIND_ORDER, cardEventText, glyphFor, placeLabel, type CardDraft } from "../../../components/Cards";
 import CreatureEditor from "../../../components/CreatureEditor";
 import DicePanel from "../../../components/DicePanel";
 import InvitePopover from "../../../components/InvitePopover";
@@ -12,7 +13,7 @@ import NotesEditor from "../../../components/NotesEditor";
 import { snapToGrid, type CanvasTool } from "../../../components/TableCanvas";
 import { ConnectionDot, Logo, ShortcutSheet, friendlyError, isTyping, useUI } from "../../../components/ui";
 import { ApiError, api, getToken, mediaUrl } from "../../../lib/api";
-import type { Campaign, Creature, DiceRoll, FogShape, GalleryImage, GameMap, Note, Seat, Token, Viewer } from "../../../lib/types";
+import type { Campaign, Card, CardEvent, CardKind, Creature, DiceRoll, FogShape, GalleryImage, GameMap, Note, Seat, Token, Viewer } from "../../../lib/types";
 import { dmSocketUrl, useWS, type WSMessage } from "../../../lib/useWS";
 
 const TableCanvas = dynamic(() => import("../../../components/TableCanvas"), { ssr: false });
@@ -42,7 +43,8 @@ function readImageSize(file: File): Promise<{ w: number; h: number }> {
 
 const baseName = (f: File) => f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "Untitled";
 
-type LibTab = "creatures" | "maps" | "images" | "notes";
+type LibTab = "creatures" | "maps" | "images" | "notes" | "cards";
+type CardFilter = "all" | "dm" | "party" | "seat";
 interface UndoEntry {
   label: string;
   run: () => Promise<void>;
@@ -104,6 +106,11 @@ export default function DMSessionPage() {
   const [rolls, setRolls] = useState<DiceRoll[]>([]);
   const [seats, setSeats] = useState<Seat[]>([]);
   const [viewers, setViewers] = useState<Viewer[]>([]);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [editingCard, setEditingCard] = useState<{ card: Card | null; kind: CardKind } | null>(null);
+  const [cardFilter, setCardFilter] = useState<CardFilter>("all");
+  const seatsRef = useRef<Seat[]>([]);
+  seatsRef.current = seats;
 
   const [tab, setTab] = useState<LibTab>("creatures");
   const [tool, setTool] = useState<CanvasTool>("select");
@@ -179,8 +186,18 @@ export default function DMSessionPage() {
       case "fog":
         setActiveMap((m) => (m && m.id === msg.map_id ? { ...m, fog: msg.fog as GameMap["fog"] } : m));
         break;
+      case "state":
+        if (Array.isArray(msg.cards)) setCards(msg.cards as Card[]);
+        break;
+      case "cards": {
+        setCards((msg.cards as Card[]) ?? []);
+        const ev = msg.event as CardEvent | undefined;
+        const line = ev && cardEventText(ev, seatsRef.current, { dm: true });
+        if (line) toast(line, { action: { label: "Cards", run: () => setTab("cards") } });
+        break;
+      }
     }
-  }, []);
+  }, [toast]);
   const { status } = useWS(jwt ? dmSocketUrl(campaignId, jwt) : null, onMessage);
 
   // -------------------------------------------------------- initial load ---
@@ -465,6 +482,68 @@ export default function DMSessionPage() {
     }
   }
 
+  async function moveCardTo(c: Card, location: Card["location"], seatId: string | null = null) {
+    const before = { location: c.location, seat: c.holder_seat_id };
+    try {
+      await api.moveCard(campaignId, c.id, location, seatId);
+      pushUndo(`Move “${c.title}”`, async () => {
+        await api.moveCard(campaignId, c.id, before.location, before.seat);
+      }, location === "party" ? `On the party table · ${c.title}` : location === "dm" ? `Back in your deck · ${c.title}` : `Given to ${seats.find((s) => s.id === seatId)?.name ?? "a character"} · ${c.title}`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't move the card."), { kind: "error" });
+    }
+  }
+
+  async function saveCard(original: Card | null, d: CardDraft, image: File | null | "clear") {
+    try {
+      const body = { kind: d.kind, title: d.title, tagline: d.tagline, body: d.body, fields: d.fields, dm_notes: d.dm_notes };
+      let c: Card;
+      if (!original) {
+        c = await api.createCard(campaignId, { ...body, location: d.location, holder_seat_id: d.holder_seat_id });
+      } else {
+        c = await api.updateCard(campaignId, original.id, body);
+        if (d.location !== original.location || d.holder_seat_id !== original.holder_seat_id) {
+          c = await api.moveCard(campaignId, original.id, d.location, d.holder_seat_id);
+        }
+      }
+      if (image instanceof File) c = await api.uploadCardImage(campaignId, c.id, image);
+      else if (image === "clear" && original?.image_path) c = await api.clearCardImage(campaignId, c.id);
+      setCards((prev) => (prev.some((x) => x.id === c.id) ? prev.map((x) => (x.id === c.id ? c : x)) : [...prev, c]));
+      setEditingCard(null);
+      const where = placeLabel(c, seats, { dm: true });
+      toast(!original ? `Made · ${c.title} · ${where}` : `Saved · ${c.title}`, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't save the card."), { kind: "error" });
+    }
+  }
+
+  async function deleteCard(c: Card) {
+    try {
+      await api.deleteCard(campaignId, c.id);
+      setCards((prev) => prev.filter((x) => x.id !== c.id));
+      setEditingCard(null);
+      pushUndo(`Delete card “${c.title}”`, async () => {
+        await api.createCard(campaignId, {
+          kind: c.kind, title: c.title, tagline: c.tagline, body: c.body, fields: c.fields, dm_notes: c.dm_notes,
+          location: c.location, holder_seat_id: c.holder_seat_id, image_path: c.image_path,
+        });
+      }, `Deleted card · ${c.title}`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't delete the card."), { kind: "error" });
+    }
+  }
+
+  async function duplicateCard(c: Card) {
+    try {
+      const copy = await api.duplicateCard(campaignId, c.id);
+      setCards((prev) => (prev.some((x) => x.id === copy.id) ? prev : [...prev, copy]));
+      setEditingCard({ card: copy, kind: copy.kind });
+      toast(`Copied into your deck · ${copy.title}`, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't copy the card."), { kind: "error" });
+    }
+  }
+
   async function addNote() {
     try {
       const note = await api.createNote(campaignId, { title: "New note", body: "", visibility: "hidden" });
@@ -615,15 +694,16 @@ export default function DMSessionPage() {
       <div style={{ display: "grid", gridTemplateColumns: "272px 1fr 292px", minHeight: 0 }}>
         {/* ------------------------------------------------------- library */}
         <aside style={{ ...side, borderRight: "1px solid var(--line)" }}>
-          <div className="tabs" role="tablist">
+          <div className="tabs tabs-lib" role="tablist">
             {([
               ["creatures", "Creatures", creatures.length],
               ["maps", "Maps", maps.length],
               ["images", "Images", gallery.length],
               ["notes", "Notes", notes.length],
+              ["cards", "Cards", cards.length],
             ] as [LibTab, string, number][]).map(([k, label, n]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "active" : ""}`} onClick={() => setTab(k)}>
-                {label} {n > 0 && <span className="count">{n}</span>}
+                {label}
               </button>
             ))}
           </div>
@@ -723,6 +803,57 @@ export default function DMSessionPage() {
                     </div>
                   ))}
                 </div>
+              </>
+            )}
+
+            {tab === "cards" && (
+              <>
+                <div className="cnew" role="group" aria-label="New card">
+                  <span className="label" style={{ alignSelf: "center" }}>New</span>
+                  {KIND_ORDER.map((k) => (
+                    <button key={k} className="cnew-btn" style={{ ["--k" as string]: KINDS[k].color }} onClick={() => setEditingCard({ card: null, kind: k })} title={`New ${KINDS[k].label.toLowerCase()} · ${KINDS[k].hint}`}>
+                      {KINDS[k].icon}
+                    </button>
+                  ))}
+                </div>
+                {cards.length === 0 ? (
+                  <p className="faint small" style={{ padding: "6px 4px", lineHeight: 1.55 }}>
+                    Cards are items, quests, spells and clues you hand to players. Make one above: it waits in your deck until you put it on the party table or give it to a character. Lock 🔒 any detail, like a selling price, and only you see it.
+                  </p>
+                ) : (
+                  <>
+                    <div className="cfilter" role="tablist" aria-label="Show cards">
+                      {([["all", "All"], ["dm", "Deck"], ["party", "Table"], ["seat", "Packs"]] as [CardFilter, string][])
+                        .filter(([k]) => k === "all" || cardFilter === k || cards.some((c) => c.location === k)).map(([k, l]) => (
+                        <button key={k} className={cardFilter === k ? "on" : ""} onClick={() => setCardFilter(k)}>
+                          {l} <span className="faint">{k === "all" ? cards.length : cards.filter((c) => c.location === k).length}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {cardGroups(cards, seats, cardFilter).map(([title, list]) => (
+                      <div key={title}>
+                        <div className="cgroup"><span>{title}</span><span>{list.length}</span></div>
+                        {list.map((c) => (
+                          <div key={c.id} className="row crow" onClick={() => setEditingCard({ card: c, kind: c.kind })} title={`${c.title} · ${placeLabel(c, seats, { dm: true })} — click to open`}>
+                            <span className="crow-kind" style={{ ["--k" as string]: KINDS[c.kind]?.color }}>{glyphFor(c)}</span>
+                            <span style={{ flex: 1, minWidth: 0 }}>
+                              <span className="ellipsis" style={{ display: "block" }}>{c.title}</span>
+                              <span className="ellipsis faint" style={{ display: "block", fontSize: 11.5 }}>
+                                {c.created_by_seat_id ? `made by ${seats.find((s) => s.id === c.created_by_seat_id)?.name ?? "a player"}` : c.tagline || KINDS[c.kind]?.label}
+                                {c.fields.some((f) => f.secret) || c.dm_notes ? " · 🔒" : ""}
+                              </span>
+                            </span>
+                            {c.location === "dm" && (
+                              <button className="btn btn-sm crow-quick" onClick={(e) => { e.stopPropagation(); moveCardTo(c, "party"); }} title="Put it on the party table: every player sees it">
+                                👥 Table
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </>
+                )}
               </>
             )}
 
@@ -852,12 +983,42 @@ export default function DMSessionPage() {
           onDelete={deleteNote}
         />
       )}
+      {editingCard && (
+        <CardEditor
+          key={editingCard.card?.id ?? `new-${editingCard.kind}`}
+          card={editingCard.card}
+          initialKind={editingCard.kind}
+          mode="dm"
+          seats={seats}
+          onSave={(d, img) => saveCard(editingCard.card, d, img)}
+          onDelete={editingCard.card ? () => deleteCard(editingCard.card!) : undefined}
+          onDuplicate={editingCard.card ? () => duplicateCard(editingCard.card!) : undefined}
+          onClose={() => setEditingCard(null)}
+        />
+      )}
       {showKeys && <ShortcutSheet groups={SHORTCUTS} onClose={() => setShowKeys(false)} />}
     </div>
   );
 }
 
 // ------------------------------------------------------------- pieces -----
+
+/** The DM's card list in groups: deck, party table, then each character's pack. */
+function cardGroups(cards: Card[], seats: Seat[], filter: CardFilter): [string, Card[]][] {
+  const out: [string, Card[]][] = [];
+  const keep = (c: Card) => filter === "all" || c.location === filter;
+  const deck = cards.filter((c) => c.location === "dm" && keep(c));
+  const table = cards.filter((c) => c.location === "party" && keep(c));
+  if (table.length) out.push(["👥 Party table", table]);
+  for (const s of seats) {
+    const pack = cards.filter((c) => c.location === "seat" && c.holder_seat_id === s.id && keep(c));
+    if (pack.length) out.push([`🎒 ${s.name}`, pack]);
+  }
+  const lost = cards.filter((c) => c.location === "seat" && !seats.some((s) => s.id === c.holder_seat_id) && keep(c));
+  if (lost.length) out.push(["🎒 Other packs", lost]);
+  if (deck.length) out.push(["🔒 Your deck", deck]);
+  return out;
+}
 
 function RailBtn({ icon, label, k, active, onClick }: { icon: string; label: string; k?: string; active?: boolean; onClick: () => void }) {
   return (

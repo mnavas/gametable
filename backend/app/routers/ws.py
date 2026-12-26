@@ -25,6 +25,8 @@ from ..realtime import Connection, hub
 from ..schemas import GalleryImageOut, MapDM, MapPublic, TokenDM, TokenPublic
 from ..security import decode_access_token
 
+from .cards import cards_for
+
 router = APIRouter(tags=["realtime"])
 
 
@@ -74,6 +76,7 @@ async def dm_socket(websocket: WebSocket, campaign_id: uuid.UUID, token: str = Q
             return
         dm_name = user.display_name
         snapshot = build_snapshot(db, campaign, is_dm=True)
+        snapshot["cards"] = cards_for(db, campaign.id, is_dm=True, seat_id=None)
 
     conn = Connection(ws=websocket, is_dm=True, name=dm_name, color="#f0c060")
     await hub.connect(campaign_id, conn)
@@ -117,6 +120,7 @@ async def player_socket(
             seat_name = seat.name if seat else None
         campaign = db.get(Campaign, campaign_id)
         snapshot = build_snapshot(db, campaign, is_dm=False)
+        snapshot["cards"] = cards_for(db, campaign.id, is_dm=False, seat_id=seat_id)
 
     conn = Connection(ws=websocket, is_dm=False, seat_id=seat_id, name=seat_name or "Player")
     await hub.connect(campaign_id, conn)

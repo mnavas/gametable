@@ -38,7 +38,7 @@ Any message a role isn't allowed to send is rejected (and ignored), never applie
 
 | type | Sent to | Payload |
 |---|---|---|
-| `state` | on connect | full current snapshot (role-filtered: DM gets `MapDM`+all tokens; player gets `MapPublic`+visible tokens) |
+| `state` | on connect | full current snapshot (role-filtered: DM gets `MapDM`+all tokens+all cards; player gets `MapPublic`+visible tokens+the cards they may see) |
 | `ping` | all | `{x, y}` |
 | `token_move` | all* | `{token_id, x, y}` — *DM-only if the token is hidden |
 | `token_upsert` | all* | role-filtered token (`TokenDM` vs `TokenPublic`); hidden tokens → DM only |
@@ -48,6 +48,7 @@ Any message a role isn't allowed to send is rejected (and ignored), never applie
 | `active_image` | all | `{image_id\|null}` |
 | `dice_roll` | all* | `{roll: DiceRollOut}` — *private rolls go to DM connections only |
 | `presence` | all | `{seats: [...], viewers: [...]}` |
+| `cards` | each connection its own | `{cards: [...], event?}` — DM: every card as `CardDM`; a player: party-table cards and their own pack as `CardPublic` (no secret rows, no DM notes). `event` (`action`, `card_id`, `title`, `kind`, `by_seat_id`, `from`, `to`) is included only for a connection that could see the card before or after the change. |
 
 ## Enforcement rules (non-negotiable)
 
@@ -56,6 +57,9 @@ Any message a role isn't allowed to send is rejected (and ignored), never applie
 2. **Hidden tokens / hidden fog** are omitted from player payloads entirely, not
    merely flagged.
 3. **Private (silent) rolls** broadcast with `dm_only=True`.
+3a. **Cards** go out per connection (`hub.broadcast_each`): a player never receives a card
+   in the DM's deck or in another character's pack, nor a secret row or DM note of one
+   they can see.
 4. **Player-originated writes** are authorized server-side (own token, not locked)
    before persist + rebroadcast.
 5. The **snapshot on connect** is built with the same role filter as live events,

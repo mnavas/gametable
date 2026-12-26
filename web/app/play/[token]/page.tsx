@@ -3,10 +3,11 @@
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CardEditor, CardFace, KINDS, cardEventText, type CardDraft } from "../../../components/Cards";
 import DicePanel from "../../../components/DicePanel";
 import { ConnectionDot, Logo, Modal, friendlyError, useUI } from "../../../components/ui";
 import { ApiError, api, mediaUrl } from "../../../lib/api";
-import type { Creature, DiceRoll, GalleryImage, GameMap, Note, Seat, SeatClaim, Token, Viewer } from "../../../lib/types";
+import type { Card, CardEvent, Creature, DiceRoll, GalleryImage, GameMap, Note, Seat, SeatClaim, Token, Viewer } from "../../../lib/types";
 import { playerSocketUrl, useWS, type WSMessage } from "../../../lib/useWS";
 
 const TableCanvas = dynamic(() => import("../../../components/TableCanvas"), { ssr: false });
@@ -22,7 +23,7 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
 }
 
 /** "table" (name, who's here, dice) is its own tab on phones; beside the map elsewhere. */
-type View = "map" | "image" | "notes" | "table";
+type View = "map" | "image" | "notes" | "cards" | "table";
 
 const NARROW = "(max-width: 760px)";
 function useNarrow() {
@@ -39,7 +40,7 @@ function useNarrow() {
 
 export default function PlayerPage() {
   const { token } = useParams<{ token: string }>();
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
 
   const [fatal, setFatal] = useState<{ title: string; body: string; retry?: boolean } | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -65,6 +66,14 @@ export default function PlayerPage() {
   viewRef.current = view;
   const notesRef = useRef<Note[]>([]);
   notesRef.current = notes;
+  const [cards, setCards] = useState<Card[]>([]);
+  const [unseenCards, setUnseenCards] = useState<Set<string>>(new Set());
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const [editingCard, setEditingCard] = useState<{ card: Card | null } | null>(null);
+  const [giveTo, setGiveTo] = useState("");
+  const seatsRef = useRef<Seat[]>([]);
+  const cardsRef = useRef<Card[]>([]);
+  cardsRef.current = cards;
 
   const seatStoreKey = `gametable_seat_${token}`;
   const storeClaim = useCallback(
@@ -98,7 +107,22 @@ export default function PlayerPage() {
           setMap((msg.map as GameMap | null) ?? null);
           setTokens((msg.tokens as Token[]) ?? []);
           setActiveImage((msg.active_image as GalleryImage | null) ?? null);
+          if (Array.isArray(msg.cards)) setCards(msg.cards as Card[]);
           break;
+        case "cards": {
+          const next = (msg.cards as Card[]) ?? [];
+          const known = new Set(cardsRef.current.map((c) => c.id));
+          const arrived = next.filter((c) => !known.has(c.id)).map((c) => c.id);
+          setCards(next);
+          const ev = msg.event as CardEvent | undefined;
+          const line = ev && cardEventText(ev, seatsRef.current, { dm: false, mySeat: claimRef.current?.seat_id ?? null });
+          if (arrived.length && viewRef.current !== "cards") setUnseenCards((u) => new Set([...u, ...arrived]));
+          if (line) {
+            const id = ev?.card_id && next.some((c) => c.id === ev.card_id) ? ev.card_id : null;
+            toast(line, { action: { label: id ? "Show" : "Cards", run: () => { openView("cards"); if (id) setOpenCardId(id); } } });
+          }
+          break;
+        }
         case "presence":
           setViewers((msg.viewers as Viewer[]) ?? []);
           break;
@@ -227,6 +251,57 @@ export default function PlayerPage() {
     setView(v);
     if (v === "notes") setUnreadNotes(false);
   }
+  seatsRef.current = seats;
+  // leaving the Cards view: what was new there has been seen
+  useEffect(() => {
+    if (view !== "cards") return;
+    return () => setUnseenCards(new Set());
+  }, [view]);
+
+  const mySeat = claim?.seat_id ?? null;
+  const myCards = cards.filter((c) => c.location === "seat" && mySeat && c.holder_seat_id === mySeat);
+  const tableCards = cards.filter((c) => c.location === "party");
+  const openCard = cards.find((c) => c.id === openCardId) ?? null;
+
+  async function cardAction(c: Card, to: "me" | "party" | "seat" | "dm", seat?: string) {
+    try {
+      await api.playerMoveCard(token, claim?.claim_token, c.id, to, seat);
+      const name = seats.find((x) => x.id === seat)?.name ?? "them";
+      toast(to === "me" ? `In your pack · ${c.title}` : to === "party" ? `On the party table · ${c.title}` : to === "dm" ? `Handed back to the DM · ${c.title}` : `Given to ${name} · ${c.title}`, { kind: "ok" });
+      if (to !== "me") setOpenCardId(null);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't move the card."), { kind: "error" });
+    }
+  }
+
+  async function savePlayerCard(original: Card | null, d: CardDraft, image: File | null | "clear") {
+    try {
+      const body = { kind: d.kind, title: d.title, tagline: d.tagline, body: d.body, fields: d.fields };
+      let c = original
+        ? await api.playerUpdateCard(token, claim?.claim_token, original.id, body)
+        : await api.playerCreateCard(token, claim?.claim_token, body);
+      if (image instanceof File) c = await api.playerCardImage(token, claim?.claim_token, c.id, image);
+      setCards((prev) => (prev.some((x) => x.id === c.id) ? prev.map((x) => (x.id === c.id ? c : x)) : [...prev, c]));
+      setEditingCard(null);
+      toast(original ? `Saved · ${c.title}` : `In your pack · ${c.title}`, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't save the card."), { kind: "error" });
+    }
+  }
+
+  async function deletePlayerCard(c: Card) {
+    const ok = await confirm({ title: `Delete “${c.title}”?`, body: "The card is gone for everyone.", confirmLabel: "Delete", danger: true });
+    if (!ok) return;
+    try {
+      await api.playerDeleteCard(token, claim?.claim_token, c.id);
+      setCards((prev) => prev.filter((x) => x.id !== c.id));
+      setOpenCardId(null);
+      setEditingCard(null);
+      toast(`Deleted · ${c.title}`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't delete the card."), { kind: "error" });
+    }
+  }
   // On a wide screen the table panel is always beside the map: no "table" view there.
   const shown: View = view === "table" && !narrow ? "map" : view;
   const tablePanelVisible = !narrow || shown === "table";
@@ -332,6 +407,15 @@ export default function PlayerPage() {
             📜 Notes {notes.length > 0 && <span className="count">{notes.length}</span>}
             {unreadNotes && <span className="dot" style={{ background: "var(--accent)", marginLeft: 2 }} />}
           </button>
+          <button
+            className={`tab ${shown === "cards" ? "active" : ""}`}
+            onClick={() => openView("cards")}
+            title="Items, quests, spells: your pack and the party table"
+            style={{ padding: "5px 12px" }}
+          >
+            🃏 Cards {myCards.length + tableCards.length > 0 && <span className="count">{myCards.length + tableCards.length}</span>}
+            {unseenCards.size > 0 && view !== "cards" && <span className="dot" style={{ background: "var(--accent)", marginLeft: 2 }} />}
+          </button>
           {narrow && (
             <button className={`tab ${shown === "table" ? "active" : ""}`} onClick={() => openView("table")} style={{ padding: "5px 12px" }} title="Dice and who's at the table">
               🎲 Dice{newRoll && <span className="dot" style={{ background: "var(--accent)", marginLeft: 4 }} />}
@@ -358,7 +442,54 @@ export default function PlayerPage() {
 
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 300px", minHeight: 0 }}>
         <main style={{ position: "relative", background: "var(--canvas)", minWidth: 0, display: narrow && shown === "table" ? "none" : undefined }}>
-          {shown === "notes" ? (
+          {shown === "cards" ? (
+            <div style={{ position: "absolute", inset: 0, overflowY: "auto", padding: narrow ? "16px 12px 28px" : "26px 24px 40px" }}>
+              <div style={{ maxWidth: 1040, margin: "0 auto", display: "grid", gap: 28 }}>
+                <section>
+                  <div className="cards-head">
+                    <h2>🎒 {claim ? `${claim.name}'s pack` : "Your pack"} {myCards.length > 0 && <span className="count">{myCards.length}</span>}</h2>
+                    {claim && <button className="btn btn-primary" onClick={() => setEditingCard({ card: null })} title="A card for a spell, an ability, gear…">＋ New card</button>}
+                  </div>
+                  {!claim ? (
+                    <div className="cards-empty">
+                      <span>🎭</span>
+                      <p>Pick your character to carry cards and make your own.</p>
+                      {seats.length > 0 && <button className="btn btn-primary" onClick={() => setShowPicker(true)}>Pick your character</button>}
+                    </div>
+                  ) : myCards.length === 0 ? (
+                    <div className="cards-empty">
+                      <span>🎒</span>
+                      <p>Nothing in your pack yet. Take a card from the party table, or make one for your spells and gear.</p>
+                    </div>
+                  ) : (
+                    <div className="gc-grid">
+                      {myCards.map((c) => (
+                        <CardFace key={c.id} card={c} seats={seats} compact mySeat={mySeat} ribbon={unseenCards.has(c.id) ? "new" : null} onClick={() => { setOpenCardId(c.id); setGiveTo(""); }} />
+                      ))}
+                    </div>
+                  )}
+                </section>
+                <section>
+                  <div className="cards-head">
+                    <h2>👥 Party table {tableCards.length > 0 && <span className="count">{tableCards.length}</span>}</h2>
+                    <span className="faint small">Everyone sees these. Take one to carry it.</span>
+                  </div>
+                  {tableCards.length === 0 ? (
+                    <div className="cards-empty">
+                      <span>🕯</span>
+                      <p>Nothing on the table yet. Quests and loot the DM shares land here.</p>
+                    </div>
+                  ) : (
+                    <div className="gc-grid">
+                      {tableCards.map((c) => (
+                        <CardFace key={c.id} card={c} seats={seats} compact mySeat={mySeat} ribbon={unseenCards.has(c.id) ? "new" : null} onClick={() => { setOpenCardId(c.id); setGiveTo(""); }} />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            </div>
+          ) : shown === "notes" ? (
             <div style={{ position: "absolute", inset: 0, overflowY: "auto", padding: "28px 24px" }}>
               <div style={{ maxWidth: 680, margin: "0 auto", display: "grid", gap: 16 }}>
                 {notes.map((n) => (
@@ -445,6 +576,59 @@ export default function PlayerPage() {
             <p className="faint">The DM hasn&apos;t shared anything else about this one.</p>
           )}
         </Modal>
+      )}
+
+      {openCard && (
+        <Modal onClose={() => setOpenCardId(null)} width={440}>
+          <div className="modal-head">
+            <span className="label">{KINDS[openCard.kind]?.icon} {KINDS[openCard.kind]?.label}</span>
+            <button className="icon-btn" onClick={() => setOpenCardId(null)} aria-label="Close">✕</button>
+          </div>
+          <div style={{ marginTop: 8 }}>
+            <CardFace card={openCard} seats={seats} mySeat={mySeat} />
+          </div>
+          <div className="card-actions">
+            {openCard.location === "party" ? (
+              claim ? (
+                <button className="btn btn-primary btn-block" onClick={() => cardAction(openCard, "me")}>🎒 Take it into {claim.name}&apos;s pack</button>
+              ) : (
+                <button className="btn btn-block" onClick={() => { setOpenCardId(null); setShowPicker(true); }}>Pick your character to take it</button>
+              )
+            ) : openCard.holder_seat_id === mySeat ? (
+              <>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <select className="input" value={giveTo} onChange={(e) => setGiveTo(e.target.value)} style={{ flex: 1, minWidth: 0 }} aria-label="Give to">
+                    <option value="">Give to…</option>
+                    {seats.filter((x) => x.id !== mySeat).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>
+                  <button className="btn btn-primary" disabled={!giveTo} onClick={() => cardAction(openCard, "seat", giveTo)}>Give</button>
+                </div>
+                <button className="btn btn-block" onClick={() => cardAction(openCard, "party")}>👥 Put it on the party table</button>
+                {openCard.created_by_seat_id === mySeat ? (
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button className="btn" style={{ flex: 1 }} onClick={() => { setEditingCard({ card: openCard }); setOpenCardId(null); }}>Edit</button>
+                    <button className="btn btn-danger" onClick={() => deletePlayerCard(openCard)}>Delete</button>
+                  </div>
+                ) : (
+                  <button className="btn btn-ghost btn-block" onClick={() => cardAction(openCard, "dm")} title="Used it up, sold it, lost it">↩ Hand it back to the DM</button>
+                )}
+              </>
+            ) : null}
+          </div>
+        </Modal>
+      )}
+
+      {editingCard && (
+        <CardEditor
+          key={editingCard.card?.id ?? "new"}
+          card={editingCard.card}
+          mode="player"
+          seats={seats}
+          mySeat={mySeat}
+          onSave={(d, img) => savePlayerCard(editingCard.card, d, img)}
+          onDelete={editingCard.card ? () => deletePlayerCard(editingCard.card!) : undefined}
+          onClose={() => setEditingCard(null)}
+        />
       )}
 
       {showPicker && (

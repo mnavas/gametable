@@ -17,6 +17,7 @@ tokens/<file>          creature token art               (public)
 portraits/<file>       creature "display" images        (public, shown on click)
 secret/<file>          creature DM-only images          (protected)
 handouts/<file>        gallery images / player handouts (public)
+cards/<file>           card art                         (public)
 ```
 
 Images are referenced from `bundle.json` by their path relative to the manifest.
@@ -88,6 +89,25 @@ top folder (`the-sunless-shrine/bundle.json`) — import finds it either way.
 
   "gallery": [
     { "name": "Player map", "image": "handouts/player-map.png", "is_shared": false }
+  ],
+
+  "cards": [
+    {
+      "kind": "item",                 // item | quest | spell | clue | other
+      "title": "Silver holy symbol",
+      "tagline": "Wondrous item",
+      "body": "A sun disc on a tarnished chain.",
+      "fields": [
+        { "label": "Weight", "value": "1 lb", "secret": false },
+        { "label": "Sells for", "value": "25 gp", "secret": true }   // secret: DM only
+      ],
+      "dm_notes": "The Keeper wants it back.",   // DM only
+      "image": "cards/holy-symbol.png",
+      "location": "dm",               // dm (the DM's deck) | party (the table) | seat (a pack)
+      "holder": null,                 // a seat key, when location is "seat"
+      "made_by": null,                // a seat key, for a card a player made
+      "sort_order": 0
+    }
   ]
 }
 ```

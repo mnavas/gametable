@@ -64,6 +64,24 @@ the **Notes** tab at the top lights up and a message pops up with a **Read** but
 Open it to read them any time. (Your DM's private
 notes stay with the DM; you only ever see the ones they've chosen to share.)
 
+## Cards
+
+The **🃏 Cards** tab holds your character's **pack** and the **party table**.
+
+- **Party table:** quests and loot the DM shares with everyone. Click a card, then
+  **Take it** to carry it.
+- **Your pack:** what your character carries. Only you (and the DM) see it. Open a card to
+  **Give** it to another character, put it back on the party table, or **hand it back to
+  the DM** once it's used up or sold.
+- **＋ New card:** make your own, for a spell, an ability or a piece of gear. It goes in
+  your pack; you can edit or delete the cards you made.
+
+When the DM gives you something, or puts something new on the table, a message pops up
+with a **Show** button, and new cards wear a **new** tag. Some cards hold details only the
+DM sees, like what the shopkeeper would really pay. That's on purpose.
+
+You need to have picked a character to carry cards.
+
 ---
 
 ## Rolling dice

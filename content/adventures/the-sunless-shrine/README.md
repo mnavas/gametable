@@ -8,7 +8,8 @@ the valley.
 It ships as a **GameTable bundle**: import the `.zip` and you get the battlemap (with
 fog), pre-placed and pre-hidden monster tokens, four pre-gen player tokens, a reusable
 creature library with SRD stat blocks in the DM-only notes, two player handouts, and
-full room-by-room DM notes.
+full room-by-room DM notes, plus a deck of cards: the quest on the party table, and
+every treasure in the DM's deck with its selling price kept secret.
 
 ## Run it in 5 minutes
 
@@ -36,7 +37,7 @@ their own tokens in — or edit a pre-gen's name, art and sheet in the creature 
 ## What's inside
 
 ```
-bundle.json         the whole adventure (campaign, seats, maps, creatures, notes, gallery)
+bundle.json         the whole adventure (campaign, seats, maps, creatures, notes, gallery, cards)
 maps/               the battlemap
 tokens/             monster + pre-gen PC token art
 portraits/          public "shown on click" images
