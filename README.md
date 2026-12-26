@@ -122,11 +122,17 @@ index.html          Landing page (GitHub Pages)
 - **Cards** for items, quests, spells and clues: the DM hands them out (party table or a
   character's pack), players take and trade them and make their own; secret details like
   a selling price stay with the DM
+- **Fights:** a turn order on top of the map (hidden monsters stay out of the players'
+  copy), players roll their own initiative and get "Your turn!", HP and conditions on
+  tokens (a monster's HP stays with the DM), pings and "look here", and dice on cards
+  that roll with a tap
 - Live WebSocket sync with server-side permission filtering
 - **Export / import a campaign as a `.zip`** — build it at home, run it at the table
 - A **free, ready-to-run one-shot** included (CC BY 4.0, SRD-only)
 
 ![A player's Cards tab: their pack and the party table](assets/screenshots/cards.png)
+
+![A fight from a player's side: the turn order, "Your turn!", and their health in the side panel](assets/screenshots/combat.png)
 
 ## A free adventure, included
 

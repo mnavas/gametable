@@ -183,6 +183,9 @@ def export_campaign(db: "Session", campaign: "Campaign") -> bytes:
                     "hidden_from_players": t.hidden_from_players,
                     "locked": t.locked,
                     "z_index": t.z_index,
+                    "hp": t.hp,
+                    "hp_max": t.hp_max,
+                    "conditions": t.conditions or [],
                 } for t in tokens],
             })
 
@@ -270,6 +273,13 @@ def _read_member(zf: zipfile.ZipFile, name: str) -> bytes:
     if info.file_size > _MAX_FILE_BYTES:
         raise BundleError(f"Media file too large: {name}")
     return zf.read(name)
+
+
+def _int_or_none(v) -> int | None:
+    try:
+        return max(-9999, min(99999, int(v))) if v is not None and v != "" else None
+    except (TypeError, ValueError):
+        return None
 
 
 def import_bundle(db: "Session", user: "User", data: bytes, name_override: str | None = None) -> "Campaign":
@@ -409,6 +419,9 @@ def import_bundle(db: "Session", user: "User", data: bytes, name_override: str |
                 hidden_from_players=bool(tj.get("hidden_from_players", False)),
                 locked=bool(tj.get("locked", False)),
                 z_index=int(tj.get("z_index", 0) or 0),
+                hp=_int_or_none(tj.get("hp")),
+                hp_max=_int_or_none(tj.get("hp_max")),
+                conditions=[str(c)[:30] for c in (tj.get("conditions") or [])[:16] if str(c).strip()],
             ))
 
     for nj in notes_j:

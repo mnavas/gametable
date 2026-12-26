@@ -2,8 +2,22 @@
 
 import { useEffect, useRef, useState } from "react";
 import { mediaUrl } from "../lib/api";
+import { conditionGlyph, hpColor } from "../lib/conditions";
 import type { FogShape, GameMap, Token } from "../lib/types";
 import { isTyping } from "./ui";
+
+/** A ping on the map: rings that spread out and fade, with the pinger's name. */
+export interface Ping {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+  name: string;
+  at: number;
+}
+
+const PING_MS = 2200;
+const LONG_PRESS_MS = 550;
 
 interface Camera {
   panX: number;
@@ -32,6 +46,13 @@ interface Props {
   onDrop?: (e: React.DragEvent, world: { x: number; y: number }) => void;
   /** Return true to accept a drag (shows the drop highlight). */
   acceptDrag?: (e: React.DragEvent) => boolean;
+  /** Combat: whose turn it is. Gets a gold halo. */
+  activeTokenId?: string | null;
+  pings?: Ping[];
+  /** Alt+click, or a long press. `lead` = Shift held too (the DM's "look here"). */
+  onPing?: (x: number, y: number, lead: boolean) => void;
+  /** Change `n` to centre the camera on (x, y). */
+  focus?: { x: number; y: number; n: number } | null;
 }
 
 const DRAG_THRESHOLD = 4;
@@ -53,6 +74,10 @@ export default function TableCanvas({
   onFogRect,
   onDrop,
   acceptDrag,
+  activeTokenId = null,
+  pings = [],
+  onPing,
+  focus = null,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fogCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -69,8 +94,9 @@ export default function TableCanvas({
   const lastBoxKey = useRef<string>("null");
 
   // Latest props for event handlers / draw (avoid stale closures).
-  const P = useRef({ map, tokens, isDM, tool, selectedId, isOwn, tokenImage, canMoveToken });
-  P.current = { map, tokens, isDM, tool, selectedId, isOwn, tokenImage, canMoveToken };
+  const P = useRef({ map, tokens, isDM, tool, selectedId, isOwn, tokenImage, canMoveToken, activeTokenId, pings });
+  P.current = { map, tokens, isDM, tool, selectedId, isOwn, tokenImage, canMoveToken, activeTokenId, pings };
+  const pressTimer = useRef<number | null>(null);
 
   const drag = useRef<null | {
     mode: "pan" | "token" | "fog";
@@ -81,6 +107,8 @@ export default function TableCanvas({
     grabDX?: number;
     grabDY?: number;
     fogCur?: { x: number; y: number };
+    alt?: boolean;
+    pinged?: boolean;
   }>(null);
 
   // --- Camera ---------------------------------------------------------------
@@ -224,7 +252,7 @@ export default function TableCanvas({
     if (!canvas || !canvas.width || !canvas.height) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const { map, tokens, isDM, selectedId, isOwn, tokenImage } = P.current;
+    const { map, tokens, isDM, selectedId, isOwn, tokenImage, activeTokenId, pings } = P.current;
     const dpr = window.devicePixelRatio || 1;
     const c = camRef.current;
 
@@ -265,6 +293,17 @@ export default function TableCanvas({
     for (const t of sorted) {
       const r = tokenRadius(t);
       const hidden = isDM && t.hidden_from_players;
+      if (t.id === activeTokenId) {
+        // Whose turn: a soft gold halo that breathes.
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 380);
+        const g = ctx.createRadialGradient(t.x, t.y, r * 0.9, t.x, t.y, r * 1.75);
+        g.addColorStop(0, `rgba(251,191,36,${0.55 + 0.25 * pulse})`);
+        g.addColorStop(1, "rgba(251,191,36,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, r * 1.75, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.save();
       if (hidden) ctx.globalAlpha = 0.45;
       ctx.beginPath();
@@ -297,7 +336,8 @@ export default function TableCanvas({
       ctx.beginPath();
       ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
       ctx.lineWidth = (selected || own ? 3.5 : 2.5) / c.scale;
-      ctx.strokeStyle = selected ? "#6366f1" : own ? "#6ee7a8" : t.border_color || (hidden ? "#d0d0dc" : "rgba(0,0,0,.85)");
+      const active = t.id === activeTokenId;
+      ctx.strokeStyle = selected ? "#6366f1" : active ? "#fbbf24" : own ? "#6ee7a8" : t.border_color || (hidden ? "#d0d0dc" : "rgba(0,0,0,.85)");
       ctx.setLineDash(hidden ? [7 / c.scale, 5 / c.scale] : []);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -325,6 +365,48 @@ export default function TableCanvas({
         ctx.lineTo(bx + br * 0.55, by - br * 0.55);
         ctx.stroke();
       }
+
+      // Health bar under the token (players only get one for the party's tokens).
+      if (t.hp != null && t.hp_max) {
+        const bw = r * 1.6;
+        const bh = Math.max(4 / c.scale, r * 0.14);
+        const bx = t.x - bw / 2;
+        const by = t.y + r + 3 / c.scale;
+        const f = Math.max(0, Math.min(1, t.hp / t.hp_max));
+        ctx.fillStyle = "rgba(10,10,16,.85)";
+        roundRect(ctx, bx - 1 / c.scale, by - 1 / c.scale, bw + 2 / c.scale, bh + 2 / c.scale, bh / 2);
+        ctx.fill();
+        if (f > 0) {
+          ctx.fillStyle = hpColor(t.hp, t.hp_max);
+          roundRect(ctx, bx, by, Math.max(bh, bw * f), bh, bh / 2);
+          ctx.fill();
+        }
+      }
+
+      // Conditions: little glyph bubbles along the top-left.
+      const conds = t.conditions ?? [];
+      if (conds.length) {
+        const cr = Math.max(8 / c.scale, r * 0.3);
+        const shown = conds.slice(0, 4);
+        shown.forEach((name, i) => {
+          const a = Math.PI * (1.25 - i * 0.26);
+          const cx = t.x + Math.cos(a) * r * 0.95;
+          const cy = t.y - Math.sin(a) * r * 0.95;
+          ctx.beginPath();
+          ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(20,20,28,.92)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,.35)";
+          ctx.lineWidth = 1 / c.scale;
+          ctx.stroke();
+          ctx.font = `${cr * 1.15}px system-ui, "Apple Color Emoji", "Noto Color Emoji"`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#fff";
+          const more = i === 3 && conds.length > 4;
+          ctx.fillText(more ? `+${conds.length - 3}` : conditionGlyph(name), cx, cy + cr * 0.06);
+        });
+      }
     }
 
     // Fog, composited from its own layer so revealed holes never erase the map.
@@ -336,7 +418,7 @@ export default function TableCanvas({
     if (labelFor && labelFor.label) {
       const r = tokenRadius(labelFor) * c.scale;
       const sx = labelFor.x * c.scale + c.panX;
-      const sy = labelFor.y * c.scale + c.panY + r + 8;
+      const sy = labelFor.y * c.scale + c.panY + r + (labelFor.hp != null && labelFor.hp_max ? 14 : 8);
       ctx.font = "600 12px system-ui";
       const text = labelFor.label + (isDM && labelFor.hidden_from_players ? "  · hidden" : "");
       const tw = ctx.measureText(text).width;
@@ -348,7 +430,74 @@ export default function TableCanvas({
       ctx.textBaseline = "middle";
       ctx.fillText(text, sx, sy + 11);
     }
+
+    // Pings, in screen space so they read the same at any zoom.
+    const now = performance.now();
+    for (const p of pings) {
+      const age = (now - p.at) / PING_MS;
+      if (age < 0 || age >= 1) continue;
+      const px = p.x * c.scale + c.panX;
+      const py = p.y * c.scale + c.panY;
+      for (let k = 0; k < 3; k++) {
+        const a = age * 1.6 - k * 0.22;
+        if (a <= 0 || a >= 1) continue;
+        ctx.beginPath();
+        ctx.arc(px, py, 8 + a * 46, 0, Math.PI * 2);
+        ctx.strokeStyle = withAlpha(p.color, (1 - a) * 0.95);
+        ctx.lineWidth = 3.5 * (1 - a) + 1;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = Math.min(1, (1 - age) * 2.2);
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (p.name) {
+        ctx.font = "650 12px system-ui";
+        const tw = ctx.measureText(p.name).width;
+        ctx.fillStyle = "rgba(18,18,24,.88)";
+        roundRect(ctx, px - tw / 2 - 8, py - 40, tw + 16, 21, 10.5);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(p.name, px, py - 29.5);
+      }
+      ctx.globalAlpha = 1;
+    }
   }
+
+  // Keep animating while a ping is fading or someone's turn is glowing.
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const now = performance.now();
+      const live = P.current.pings.some((p) => now - p.at < PING_MS);
+      const glowing = !!P.current.activeTokenId && P.current.tokens.some((t) => t.id === P.current.activeTokenId);
+      draw();
+      if (live || glowing) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pings, activeTokenId, tokens]);
+
+  // "Look here": centre on a point, keeping the zoom (but never so far out you can't see it).
+  useEffect(() => {
+    if (!focus) return;
+    const { w, h } = cssSize();
+    const cam = camRef.current;
+    cam.scale = Math.max(cam.scale, 0.6);
+    cam.panX = w / 2 - focus.x * cam.scale;
+    cam.panY = h / 2 - focus.y * cam.scale;
+    userMoved.current = true;
+    setZoomPct(Math.round(cam.scale * 100));
+    draw();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.n]);
 
   function drawFog(ctx: CanvasRenderingContext2D, mapW: number, mapH: number, dpr: number) {
     const { map, isDM } = P.current;
@@ -472,6 +621,19 @@ export default function TableCanvas({
     const { sx, sy } = localCoords(e);
     const hit = hitToken(sx, sy);
     const fogTool = P.current.isDM && P.current.tool !== "select" && e.button === 0;
+    clearPress();
+    if (onPing && !fogTool && e.button === 0) {
+      // Long press (phones, or anyone): ping where the finger is.
+      const shift = e.shiftKey;
+      pressTimer.current = window.setTimeout(() => {
+        const d = drag.current;
+        if (!d || d.moved) return;
+        d.pinged = true;
+        const w = toWorld(sx, sy);
+        onPing(w.x, w.y, shift);
+        setCursor("default");
+      }, LONG_PRESS_MS);
+    }
 
     if (fogTool) {
       drag.current = { mode: "fog", startSX: sx, startSY: sy, moved: false };
@@ -485,6 +647,12 @@ export default function TableCanvas({
       drag.current = { mode: "pan", startSX: sx, startSY: sy, moved: false };
       setCursor("grabbing");
     }
+    drag.current.alt = e.altKey;
+  }
+
+  function clearPress() {
+    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+    pressTimer.current = null;
   }
 
   function onPointerMove(e: React.PointerEvent) {
@@ -502,7 +670,11 @@ export default function TableCanvas({
       else setCursor(hit ? (P.current.canMoveToken?.(hit) ? "grab" : "pointer") : "default");
       return;
     }
-    if (Math.abs(sx - d.startSX) > DRAG_THRESHOLD || Math.abs(sy - d.startSY) > DRAG_THRESHOLD) d.moved = true;
+    if (d.pinged) return;
+    if (Math.abs(sx - d.startSX) > DRAG_THRESHOLD || Math.abs(sy - d.startSY) > DRAG_THRESHOLD) {
+      d.moved = true;
+      clearPress();
+    }
 
     if (d.mode === "pan") {
       const c = camRef.current;
@@ -533,8 +705,20 @@ export default function TableCanvas({
   function onPointerUp(e: React.PointerEvent) {
     const d = drag.current;
     drag.current = null;
+    clearPress();
     if (!d) return;
     const { sx, sy } = localCoords(e);
+    if (d.pinged) {
+      draw();
+      return;
+    }
+    if (d.alt && !d.moved && onPing && d.mode !== "fog") {
+      // Alt+click pings; Alt+drag still moves a token without snapping.
+      const w = toWorld(sx, sy);
+      onPing(w.x, w.y, e.shiftKey);
+      setCursor("default");
+      return;
+    }
 
     if (d.mode === "token" && d.token) {
       if (!d.moved) onTokenClick?.(d.token);
@@ -590,6 +774,10 @@ export default function TableCanvas({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          clearPress();
+          drag.current = null;
+        }}
         onPointerLeave={() => {
           if (!drag.current && hoverRef.current) {
             hoverRef.current = null;
@@ -640,4 +828,12 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.arcTo(x, y + h, x, y, r);
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
+}
+
+/** "#rrggbb" (or anything else) with an alpha. */
+function withAlpha(color: string, a: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return `rgba(255,255,255,${a})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 }

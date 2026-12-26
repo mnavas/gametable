@@ -95,9 +95,35 @@ interface FaceProps {
   ribbon?: string | null;
   /** Art to show instead of the card's own (an image not uploaded yet). */
   imageSrc?: string | null;
+  /** Turns dice in the text ("2d6+3") into buttons that roll them. Full-size cards only. */
+  onRoll?: (formula: string, label: string) => void;
 }
 
-export function CardFace({ card, seats, showSecrets = false, compact = false, mySeat, dm = false, onClick, ribbon, imageSrc }: FaceProps) {
+const DICE_RE = /\b(\d{0,2}d(?:4|6|8|10|12|20|100)(?:\s*[+\-−]\s*\d{1,3})?)\b/gi;
+
+/** Text with every dice formula as a little roll button. */
+function DiceText({ text, label, onRoll }: { text: string; label: string; onRoll?: (formula: string, label: string) => void }) {
+  if (!onRoll) return <>{text}</>;
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(DICE_RE)) {
+    const i = m.index ?? 0;
+    if (i > last) out.push(text.slice(last, i));
+    const formula = m[1].replace(/−/g, "-").replace(/\s+/g, "").toLowerCase();
+    out.push(
+      <button key={i} type="button" className="dice-chip" title={`Roll ${formula} — everyone sees it`}
+        onClick={(e) => { e.stopPropagation(); onRoll(formula.startsWith("d") ? `1${formula}` : formula, label); }}>
+        🎲 {m[1]}
+      </button>,
+    );
+    last = i + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return <>{out}</>;
+}
+
+export function CardFace({ card, seats, showSecrets = false, compact = false, mySeat, dm = false, onClick, ribbon, imageSrc, onRoll }: FaceProps) {
+  const roll = compact || onClick ? undefined : onRoll;
   const art = imageSrc !== undefined ? imageSrc : card.image_path ? mediaUrl(card.image_path) : null;
   const k = KINDS[card.kind] ?? KINDS.other;
   const fields = card.fields.filter((f) => (showSecrets || !f.secret) && (f.label.trim() || f.value.trim()));
@@ -124,13 +150,13 @@ export function CardFace({ card, seats, showSecrets = false, compact = false, my
       <div className="gc-body">
         <div className="gc-title">{card.title}</div>
         {card.tagline && <div className="gc-tag">{card.tagline}</div>}
-        {card.body && <div className={`gc-text ${compact ? "gc-clamp" : ""}`}>{card.body}</div>}
+        {card.body && <div className={`gc-text ${compact ? "gc-clamp" : ""}`}><DiceText text={card.body} label={card.title} onRoll={roll} /></div>}
         {shown.length > 0 && (
           <dl className="gc-fields">
             {shown.map((f, i) => (
               <div key={i} className={`gc-field ${f.secret ? "gc-secret" : ""}`} title={f.secret ? "Only you see this" : undefined}>
                 <dt>{f.secret && "🔒 "}{f.label || "—"}</dt>
-                <dd>{f.value || "—"}</dd>
+                <dd>{f.value ? <DiceText text={f.value} label={f.label ? `${card.title} · ${f.label}` : card.title} onRoll={roll} /> : "—"}</dd>
               </div>
             ))}
             {compact && fields.length > shown.length && <div className="gc-more">+{fields.length - shown.length} more</div>}
@@ -182,10 +208,12 @@ interface EditorProps {
   onDelete?: () => void;
   onDuplicate?: () => void;
   onClose: () => void;
+  /** Dice in the preview roll for real. */
+  onRoll?: (formula: string, label: string) => void;
 }
 
 /** Make or change a card. The DM sees a live preview of exactly what players get. */
-export function CardEditor({ card, mode, seats, mySeat, initialKind, onSave, onDelete, onDuplicate, onClose }: EditorProps) {
+export function CardEditor({ card, mode, seats, mySeat, initialKind, onSave, onDelete, onDuplicate, onClose, onRoll }: EditorProps) {
   const isDM = mode === "dm";
   const start = useMemo(() => {
     const d = draftOf(card, initialKind ?? (isDM ? "item" : "spell"));
@@ -322,7 +350,7 @@ export function CardEditor({ card, mode, seats, mySeat, initialKind, onSave, onD
               ) : <span className="label">Preview</span>}
             </div>
             <div className="ce-preview">
-              <CardFace card={previewCard} seats={seats} showSecrets={isDM && !asPlayer} dm={isDM && !asPlayer} mySeat={mySeat}
+              <CardFace card={previewCard} seats={seats} showSecrets={isDM && !asPlayer} dm={isDM && !asPlayer} mySeat={mySeat} onRoll={card ? onRoll : undefined}
                 imageSrc={shownImage ? (shownImage.startsWith("blob:") ? shownImage : mediaUrl(shownImage)) : null} />
             </div>
             {isDM && asPlayer && secretCount > 0 && (

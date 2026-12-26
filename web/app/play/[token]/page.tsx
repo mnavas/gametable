@@ -4,10 +4,12 @@ import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CardEditor, CardFace, KINDS, cardEventText, type CardDraft } from "../../../components/Cards";
+import { StatusEditor, TurnStrip } from "../../../components/Combat";
 import DicePanel from "../../../components/DicePanel";
+import type { Ping } from "../../../components/TableCanvas";
 import { ConnectionDot, Logo, Modal, friendlyError, useUI } from "../../../components/ui";
 import { ApiError, api, mediaUrl } from "../../../lib/api";
-import type { Card, CardEvent, Creature, DiceRoll, GalleryImage, GameMap, Note, Seat, SeatClaim, Token, Viewer } from "../../../lib/types";
+import type { Card, CardEvent, CombatPublic, Creature, DiceRoll, GalleryImage, GameMap, Note, Seat, SeatClaim, Token, Viewer } from "../../../lib/types";
 import { playerSocketUrl, useWS, type WSMessage } from "../../../lib/useWS";
 
 const TableCanvas = dynamic(() => import("../../../components/TableCanvas"), { ssr: false });
@@ -72,6 +74,12 @@ export default function PlayerPage() {
   const [editingCard, setEditingCard] = useState<{ card: Card | null } | null>(null);
   const [giveTo, setGiveTo] = useState("");
   const seatsRef = useRef<Seat[]>([]);
+  const [combat, setCombat] = useState<CombatPublic | null>(null);
+  const combatRef = useRef<CombatPublic | null>(null);
+  const [pings, setPings] = useState<Ping[]>([]);
+  const [focus, setFocus] = useState<{ x: number; y: number; n: number } | null>(null);
+  const [yourTurn, setYourTurn] = useState(0);
+  const [initFor, setInitFor] = useState<boolean>(false);
   const cardsRef = useRef<Card[]>([]);
   cardsRef.current = cards;
 
@@ -108,7 +116,43 @@ export default function PlayerPage() {
           setTokens((msg.tokens as Token[]) ?? []);
           setActiveImage((msg.active_image as GalleryImage | null) ?? null);
           if (Array.isArray(msg.cards)) setCards(msg.cards as Card[]);
+          if ("combat" in msg) {
+            combatRef.current = (msg.combat as CombatPublic | null) ?? null;
+            setCombat(combatRef.current);
+          }
           break;
+        case "combat": {
+          const next = (msg.combat as CombatPublic | null) ?? null;
+          const prev = combatRef.current;
+          combatRef.current = next;
+          setCombat(next);
+          const me = claimRef.current?.seat_id;
+          const cur = next?.entries.find((e) => e.id === next.current_id);
+          if (next && !prev) toast("⚔ A fight breaks out! The turn order is at the top of the map.", { kind: "ok" });
+          else if (!next && prev) toast("The fight is over.");
+          if (next && me && cur?.owner_seat_id === me && (prev?.current_id !== next.current_id || prev?.round !== next.round)) {
+            setYourTurn((n) => n + 1);
+            if (viewRef.current !== "map") toast(`Your turn, ${cur.name}!`, { kind: "ok", action: { label: "Map", run: () => openView("map") } });
+            try {
+              navigator.vibrate?.([80, 60, 80]);
+            } catch {
+              /* not on this device */
+            }
+          }
+          break;
+        }
+        case "ping": {
+          const p: Ping = { id: Math.random(), x: Number(msg.x), y: Number(msg.y), color: String(msg.color || "#fbbf24"), name: String(msg.name || ""), at: performance.now() };
+          setPings((prev) => [...prev.filter((q) => p.at - q.at < 3000), p]);
+          if (msg.lead) {
+            setFocus((f) => ({ x: p.x, y: p.y, n: (f?.n ?? 0) + 1 }));
+            if (viewRef.current !== "map") {
+              openView("map");
+              toast("👀 The DM wants you to look at something");
+            }
+          }
+          break;
+        }
         case "cards": {
           const next = (msg.cards as Card[]) ?? [];
           const known = new Set(cardsRef.current.map((c) => c.id));
@@ -351,6 +395,35 @@ export default function PlayerPage() {
 
   const isOwn = (t: Token) => !!seatId && t.owner_seat_id === seatId;
   const myToken = tokens.find(isOwn);
+  const initKey = `gametable_init_${token}_${claim?.seat_id ?? ""}`;
+
+  async function rollInitiative(bonus: number) {
+    setInitFor(false);
+    try {
+      window.localStorage.setItem(initKey, String(bonus));
+    } catch {
+      /* private mode */
+    }
+    try {
+      const r = await api.playerRollInitiative(token, claim?.claim_token, bonus);
+      combatRef.current = r.combat;
+      setCombat(r.combat);
+      toast(`🎲 Initiative ${r.total}`, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't roll initiative."), { kind: "error" });
+    }
+  }
+
+  async function setMyStatus(patch: { hp?: number | null; hp_max?: number | null; conditions?: string[] }) {
+    if (!myToken) return;
+    setTokens((prev) => prev.map((t) => (t.id === myToken.id ? { ...t, ...patch } : t)));
+    try {
+      const u = await api.playerTokenStatus(token, claim?.claim_token, myToken.id, patch);
+      setTokens((prev) => upsert(prev, u));
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't save that."), { kind: "error" });
+    }
+  }
 
   async function onTokenClick(t: Token) {
     if (!t.creature_id) return;
@@ -510,12 +583,42 @@ export default function PlayerPage() {
             </div>
           ) : map ? (
             <>
-              <TableCanvas map={map} tokens={tokens} isDM={false} isOwn={isOwn} tokenImage={(t) => (t.creature_id ? art[t.creature_id] ?? null : null)} canMoveToken={isOwn} onTokenMove={(id, x, y) => send({ type: "token_move", token_id: id, x, y })} onTokenClick={onTokenClick} />
+              <TableCanvas
+                map={map}
+                tokens={tokens}
+                isDM={false}
+                isOwn={isOwn}
+                tokenImage={(t) => (t.creature_id ? art[t.creature_id] ?? null : null)}
+                canMoveToken={isOwn}
+                onTokenMove={(id, x, y) => send({ type: "token_move", token_id: id, x, y })}
+                onTokenClick={onTokenClick}
+                activeTokenId={combat?.entries.find((e) => e.id === combat.current_id)?.token_id ?? null}
+                pings={pings}
+                onPing={(x, y) => send({ type: "ping", x, y })}
+                focus={focus}
+              />
+              {combat && (
+                <TurnStrip
+                  round={combat.round}
+                  entries={combat.entries}
+                  currentId={combat.current_id}
+                  hiddenTurn={combat.hidden_turn}
+                  tokens={tokens}
+                  tokenImage={(t) => (t.creature_id ? art[t.creature_id] ?? null : null)}
+                  mySeatId={mySeat}
+                  onRollInitiative={() => setInitFor(true)}
+                  onPick={(e) => {
+                    const t = tokens.find((x) => x.id === e.token_id);
+                    if (t) setFocus((f) => ({ x: t.x, y: t.y, n: (f?.n ?? 0) + 1 }));
+                  }}
+                />
+              )}
+              {yourTurn > 0 && <div key={yourTurn} className="your-turn">⚔ Your turn!</div>}
               <div className="floating small muted" style={{ position: "absolute", left: 12, bottom: 12, padding: "7px 12px", maxWidth: "70%", display: narrow ? "none" : undefined }}>
                 {myToken
                   ? narrow
                     ? <>Drag <strong style={{ color: "var(--ok)" }}>{myToken.label}</strong> to move · tap a token for details</>
-                    : <>Drag <strong style={{ color: "var(--ok)" }}>{myToken.label}</strong> (green ring) to move · click any token for details</>
+                    : <>Drag <strong style={{ color: "var(--ok)" }}>{myToken.label}</strong> (green ring) to move · click any token for details · Alt+click to ping</>
                   : claim
                     ? `${claim.name} isn't on this map yet — the DM will place you.`
                     : seats.length
@@ -548,6 +651,14 @@ export default function PlayerPage() {
               </div>
             ))}
           </section>
+          {myToken && (
+            <section>
+              <p className="label" style={{ marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
+                <span className="dot" style={{ background: claim?.color ?? "var(--ok)" }} /> {myToken.label || "Your character"}
+              </p>
+              <StatusEditor key={myToken.id} hp={myToken.hp} hpMax={myToken.hp_max} conditions={myToken.conditions ?? []} onChange={setMyStatus} compact />
+            </section>
+          )}
           <section style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
             <p className="label" style={{ marginBottom: 8 }}>Dice</p>
             <DicePanel
@@ -559,6 +670,21 @@ export default function PlayerPage() {
           </section>
         </aside>
       </div>
+
+      {initFor && (
+        <InitiativeDialog
+          name={myToken?.label || claim?.name || "You"}
+          initial={(() => {
+            try {
+              return Number(window.localStorage.getItem(initKey)) || 0;
+            } catch {
+              return 0;
+            }
+          })()}
+          onRoll={rollInitiative}
+          onClose={() => setInitFor(false)}
+        />
+      )}
 
       {detail && (
         <Modal onClose={() => setDetail(null)} width={480}>
@@ -585,7 +711,17 @@ export default function PlayerPage() {
             <button className="icon-btn" onClick={() => setOpenCardId(null)} aria-label="Close">✕</button>
           </div>
           <div style={{ marginTop: 8 }}>
-            <CardFace card={openCard} seats={seats} mySeat={mySeat} />
+            <CardFace
+              card={openCard}
+              seats={seats}
+              mySeat={mySeat}
+              onRoll={(f, label) => {
+                api
+                  .playerRoll(token, f, "public", playerName.trim() || claim?.name || "Player", label)
+                  .then((r) => toast(`🎲 ${label}: ${r.total}`, { kind: "ok" }))
+                  .catch((err) => toast(friendlyError(err, "Couldn't roll."), { kind: "error" }));
+              }}
+            />
           </div>
           <div className="card-actions">
             {openCard.location === "party" ? (
@@ -703,3 +839,34 @@ const topbar: React.CSSProperties = {
   background: "var(--surface)",
   minWidth: 0,
 };
+
+function InitiativeDialog({ name, initial, onRoll, onClose }: { name: string; initial: number; onRoll: (bonus: number) => void; onClose: () => void }) {
+  const [bonus, setBonus] = useState(initial);
+  const clamp = (n: number) => Math.max(-50, Math.min(50, Math.round(n) || 0));
+  return (
+    <Modal onClose={onClose} width={360}>
+      <div className="modal-head">
+        <h2>🎲 Initiative</h2>
+        <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+      </div>
+      <p className="small muted" style={{ margin: "6px 0 14px" }}>
+        {name} rolls a d20 plus their initiative bonus. Everyone sees the roll, and you take your place in the order.
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onRoll(clamp(bonus));
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "center" }}>
+          <span style={{ fontSize: 22, fontWeight: 700 }}>d20</span>
+          <button type="button" className="icon-btn" onClick={() => setBonus((b) => clamp(b - 1))} aria-label="Lower bonus">−</button>
+          <input className="input num" style={{ width: 70, fontSize: 18 }} type="number" value={bonus} autoFocus
+            onChange={(e) => setBonus(clamp(Number(e.target.value)))} aria-label="Initiative bonus" />
+          <button type="button" className="icon-btn" onClick={() => setBonus((b) => clamp(b + 1))} aria-label="Raise bonus">+</button>
+        </div>
+        <button className="btn btn-primary btn-block" style={{ marginTop: 16 }}>Roll d20{bonus >= 0 ? "+" : "−"}{Math.abs(bonus)}</button>
+      </form>
+    </Modal>
+  );
+}

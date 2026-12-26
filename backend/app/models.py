@@ -115,6 +115,9 @@ class Campaign(Base):
     )
 
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The fight in progress, or None: {round, turn, entries: [{id, token_id, name, init, bonus, hidden}]}.
+    # Live session state: not exported in bundles.
+    combat: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at = _created_at()
 
     owner: Mapped[User] = relationship(back_populates="campaigns")
@@ -214,6 +217,11 @@ class Token(Base):
     hidden_from_players: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     locked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     z_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # Status. Players see conditions on every visible token, but hit points only
+    # on player characters (tokens with an owner seat); a monster's stay with the DM.
+    hp: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    hp_max: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    conditions: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     created_at = _created_at()
 
     map: Mapped[Map] = relationship(back_populates="tokens")

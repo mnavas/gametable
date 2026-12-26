@@ -41,6 +41,25 @@ to switch or **Leave**. Once you've claimed a character, you can **drag its toke
   in real time as your DM (or you) move them.
 - Once you've **claimed a character** (above), you can **drag your own token** to move
   it. Everything else is the DM's to move.
+- **Ping** a spot to point at it: **Alt+click**, or **press and hold** on a phone. Everyone
+  sees rings in your colour with your name. When the DM says "look here", your view jumps
+  to the spot.
+- Small badges on a token are its **conditions** (🛌 Prone, 🤢 Poisoned…). A bar under a
+  party member is their **health**.
+
+---
+
+## Fights
+
+- When the DM starts a fight, the **turn order** appears across the top of the map. Gold
+  is whoever is acting, and their token glows. "The DM" means something you can't see is
+  taking its turn.
+- If your character still needs a number, press **🎲 Roll initiative**, set your bonus
+  (it's remembered), and roll. Everyone sees the roll, and you slot into the order.
+- **"⚔ Your turn!"** flashes when it's you (and your phone buzzes).
+- **Your health and conditions** are in the side panel (on a phone, the **🎲 Dice** tab).
+  Set your max HP once; then type a number and press **− Damage** or **+ Heal**.
+  **+ Condition** adds Prone, Poisoned, Concentrating…
 
 ---
 
@@ -81,6 +100,8 @@ with a **Show** button, and new cards wear a **new** tag. Some cards hold detail
 DM sees, like what the shopkeeper would really pay. That's on purpose.
 
 You need to have picked a character to carry cards.
+
+**Dice on a card are buttons:** open a card that says `1d6 + 1` and tap the 🎲 to roll it.
 
 ---
 

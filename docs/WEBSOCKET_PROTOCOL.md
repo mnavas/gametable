@@ -21,7 +21,7 @@ All messages are JSON objects with a `type` field.
 
 | type | Sender | Payload | Notes |
 |---|---|---|---|
-| `ping` | DM, player | `{x, y}` | transient pointer ping |
+| `ping` | DM, player | `{x, y, lead?}` | a marker on the map; `lead` (DM only) moves every player's view there. At most one per 0.35 s per connection; bad coordinates are dropped |
 | `token_move` | DM, player | `{token_id, x, y}` | player may move only `owner_seat_id == self` and not `locked` |
 | `token_create` | DM | `{map_id, creature_id?, x, y, ...}` | DM only |
 | `token_update` | DM | `{token_id, ...props}` | size/rotation/label/hidden/locked |
@@ -39,9 +39,10 @@ Any message a role isn't allowed to send is rejected (and ignored), never applie
 | type | Sent to | Payload |
 |---|---|---|
 | `state` | on connect | full current snapshot (role-filtered: DM gets `MapDM`+all tokens+all cards; player gets `MapPublic`+visible tokens+the cards they may see) |
-| `ping` | all | `{x, y}` |
+| `ping` | all (sender too) | `{x, y, name, color, is_dm, lead}`; `lead` is true only when the DM sent it |
+| `combat` | DM / players | DM: `{combat: {round, turn, entries: [{id, token_id, name, init, bonus, hidden, owner_seat_id, gone}]}}`; players: `{combat: {round, entries: [{id, name, init, token_id, owner_seat_id}], current_id, hidden_turn}}`, with hidden entries and entries for hidden tokens left out. `current_id` is null and `hidden_turn` true while one of those acts. `combat: null` = no fight. Also in the `state` snapshot. |
 | `token_move` | all* | `{token_id, x, y}` — *DM-only if the token is hidden |
-| `token_upsert` | all* | role-filtered token (`TokenDM` vs `TokenPublic`); hidden tokens → DM only |
+| `token_upsert` | all* | role-filtered token (`TokenDM` vs `TokenPublic`); hidden tokens → DM only. `TokenPublic` carries `conditions` always, but `hp`/`hp_max` only for tokens with an `owner_seat_id` (a monster's are null) |
 | `token_delete` | all | `{token_id}` |
 | `fog` | all | DM gets full shapes; players get only the **revealed** regions |
 | `active_map` | all | `{map_id}` |
@@ -57,6 +58,7 @@ Any message a role isn't allowed to send is rejected (and ignored), never applie
 2. **Hidden tokens / hidden fog** are omitted from player payloads entirely, not
    merely flagged.
 3. **Private (silent) rolls** broadcast with `dm_only=True`.
+3b. **Combat and HP:** players get `public_combat()` (no hidden entries) and `TokenPublic`, whose validator nulls `hp`/`hp_max` on tokens no seat owns. Players change only their own token's status (`POST /play/tokens/{id}/status`) and roll initiative only for their own entries (`POST /play/combat/initiative`).
 3a. **Cards** go out per connection (`hub.broadcast_each`): a player never receives a card
    in the DM's deck or in another character's pack, nor a secret row or DM note of one
    they can see.

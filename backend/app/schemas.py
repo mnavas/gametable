@@ -10,7 +10,12 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
+
+
+Condition = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
 
 class ORMModel(BaseModel):
@@ -112,6 +117,9 @@ class TokenDM(ORMModel):
     hidden_from_players: bool
     locked: bool
     z_index: int
+    hp: int | None = None
+    hp_max: int | None = None
+    conditions: list[str] = []
 
 
 class TokenPublic(ORMModel):
@@ -127,6 +135,17 @@ class TokenPublic(ORMModel):
     color: str
     border_color: str | None
     z_index: int
+    hp: int | None = None
+    hp_max: int | None = None
+    conditions: list[str] = []
+
+    @model_validator(mode="after")
+    def _monster_hp_stays_with_the_dm(self):
+        # Party members see each other's health; a monster's is the DM's secret.
+        if self.owner_seat_id is None:
+            self.hp = None
+            self.hp_max = None
+        return self
 
 
 # --- Map: DM view vs player view --------------------------------------------
@@ -197,6 +216,9 @@ class TokenCreate(BaseModel):
     hidden_from_players: bool = False
     locked: bool = False
     z_index: int = 0
+    hp: int | None = Field(default=None, ge=-9999, le=99999)
+    hp_max: int | None = Field(default=None, ge=0, le=99999)
+    conditions: list[Condition] = Field(default_factory=list, max_length=16)
 
 
 class TokenUpdate(BaseModel):
@@ -211,6 +233,37 @@ class TokenUpdate(BaseModel):
     locked: bool | None = None
     z_index: int | None = None
     owner_seat_id: uuid.UUID | None = None
+    hp: int | None = Field(default=None, ge=-9999, le=99999)
+    hp_max: int | None = Field(default=None, ge=0, le=99999)
+    conditions: list[Condition] | None = Field(default=None, max_length=16)
+
+
+class TokenStatus(BaseModel):
+    """What a player may change on their own token: health and conditions."""
+    hp: int | None = Field(default=None, ge=-9999, le=99999)
+    hp_max: int | None = Field(default=None, ge=0, le=99999)
+    conditions: list[Condition] | None = Field(default=None, max_length=16)
+
+
+# --- Combat -------------------------------------------------------------------
+
+class CombatEntry(BaseModel):
+    id: str = Field(min_length=1, max_length=40)
+    token_id: uuid.UUID | None = None
+    name: str = Field(default="", max_length=120)
+    init: float | None = Field(default=None, ge=-99, le=999)
+    bonus: int = Field(default=0, ge=-50, le=50)
+    hidden: bool = False  # e.g. "Lair action": in the DM's order, never shown to players
+
+
+class CombatState(BaseModel):
+    round: int = Field(default=1, ge=1, le=9999)
+    turn: int = Field(default=0, ge=0)
+    entries: list[CombatEntry] = Field(default_factory=list, max_length=80)
+
+
+class InitiativeRoll(BaseModel):
+    bonus: int = Field(default=0, ge=-50, le=50)
 
 
 # --- Creature create / update -----------------------------------------------

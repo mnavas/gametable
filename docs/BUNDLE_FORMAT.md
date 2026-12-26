@@ -75,6 +75,8 @@ top folder (`the-sunless-shrine/bundle.json`) — import finds it either way.
           "color": "#8a9a5b",
           "border_color": null,
           "hidden_from_players": true,   // DM reveals it when the fight starts
+          "hp": 7, "hp_max": 7,          // optional
+          "conditions": [],              // optional, e.g. ["Prone"]
           "locked": false,
           "z_index": 0
         }

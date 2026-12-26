@@ -20,6 +20,7 @@ class Connection:
     seat_id: uuid.UUID | None = None
     name: str = "Player"
     color: str = "#8aa0ff"
+    last_ping: float = 0.0
 
 
 @dataclass

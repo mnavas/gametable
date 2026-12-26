@@ -62,6 +62,37 @@ export interface Token {
   hidden_from_players?: boolean;
   locked?: boolean;
   z_index: number;
+  /** Players only get HP for the party's tokens; a monster's stays with the DM. */
+  hp?: number | null;
+  hp_max?: number | null;
+  conditions?: string[];
+}
+
+export interface CombatEntry {
+  id: string;
+  token_id: string | null;
+  name: string;
+  init: number | null;
+  bonus?: number;
+  hidden?: boolean;
+  owner_seat_id?: string | null;
+  /** DM view: the token was removed from the map. */
+  gone?: boolean;
+}
+
+/** DM view: everything. */
+export interface CombatDM {
+  round: number;
+  turn: number;
+  entries: CombatEntry[];
+}
+
+/** Player view: hidden entries left out; `hidden_turn` = someone the DM hides is acting. */
+export interface CombatPublic {
+  round: number;
+  entries: CombatEntry[];
+  current_id: string | null;
+  hidden_turn: boolean;
 }
 
 export interface Creature {

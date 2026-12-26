@@ -99,11 +99,39 @@ contribute, set one of your own creatures to *Bestiary* in its editor.
   - **Resize** it (**[** / **]**).
   - **Edit** its creature (**E**).
   - **Remove** it from the map (**Del**).
+  - Set its **health and conditions** (see *Fights* below).
 
-  Every one of these can be undone.
+  Every one of these, except health and conditions, can be undone.
 - Players can move **their own** character token once they've claimed that character
   (see below); everything else is yours to move. Place a **player character** creature on
   the map and it automatically becomes a claimable character — no extra setup.
+
+### Fights: turn order, health, conditions
+
+- **Start a fight** with **⚔** on the map's tool rail. Everyone in the party and every
+  token players can see starts ticked; tick hidden monsters to bring them in.
+  - Type each creature's initiative, press 🎲 on a row to roll d20 + its bonus, or press
+    **Roll for everyone but the players**.
+  - Leave a player character's number blank and the player rolls it themselves from their
+    screen. It shows up in the dice log and slots into the order.
+  - **Hide** keeps an entry out of the players' view (hidden tokens are hidden there too).
+    When it acts, players see only "The DM".
+  - **+ Add a turn** for things that aren't tokens: a lair action, a trap.
+- **The turn strip** across the top of the map shows the round and the order, with
+  whoever is acting in gold (their token glows too). Press **N** for the next turn,
+  **Shift+N** to go back. Click a chip to select that token. **✎** changes the order,
+  **✕** ends the fight (Ctrl+Z brings it back).
+- **Health and conditions:** select a token. In its panel, set HP and max, then type an
+  amount and press **− Damage** or **+ Heal** (Enter = damage). **+ Condition** adds
+  Prone, Poisoned, Concentrating… or anything you type.
+  - Everyone sees conditions as small badges on a token they can see.
+  - **Health bars**: players see them only on the party's tokens. A monster's HP stays yours.
+
+### Pings
+
+**Alt+click** the map (or press and hold on a touch screen) to ping it: rings in your
+colour, with your name, for everyone. **Shift+Alt+click** is **look here**: every
+player's view moves to that spot. Players can ping too.
 
 ---
 
@@ -172,6 +200,9 @@ Players move cards too: they take from the table, give to each other, put cards 
 hand a used-up potion back to you. A toast tells you each time. They can also make their
 own cards for spells and gear; you see those in their pack, marked *made by*.
 
+**Dice on a card roll.** Write `1d8 + 2` in a detail or the description and it turns into a
+🎲 button in the preview: you, or a player holding the card, can tap it to roll in the open.
+
 ---
 
 ## 10. Invite your players
@@ -239,6 +270,11 @@ from the repo yourself, for a complete, ready-to-run adventure. You can also **h
 | Put a monster on the board | Drag it from the Creatures tab onto the map |
 | Spring an ambush | Select the token → **H** to hide; **H** again to reveal |
 | Remove a token | Select it → **Del** (undo with **Ctrl+Z**) |
+| Start a fight | **⚔** on the tool rail → roll → **Start the fight** |
+| Next turn | **N** (**Shift+N** back) |
+| Hurt or heal a monster | Select it → type the amount → **− Damage** / **+ Heal** |
+| Mark someone Prone, Poisoned… | Select the token → **+ Condition** |
+| Point at something | **Alt+click** the map; **Shift+Alt+click** moves everyone's view there |
 | Show players a picture | Images tab → **Show** |
 | Hand out loot or a quest | Cards tab → hover the card → **👥 Table**, or open it → **Give to** |
 | Keep a price secret | Open the card → click 👁 next to the detail so it shows 🔒 |

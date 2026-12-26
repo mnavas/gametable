@@ -2,6 +2,8 @@
 import type {
   Card,
   CardLocation,
+  CombatDM,
+  CombatPublic,
   BestiaryEntry,
   Campaign,
   Creature,
@@ -217,6 +219,10 @@ export const api = {
   },
 
   // --- Cards (DM side: sees every card, secrets included) ---
+  getCombat: (campaignId: string) => request<CombatDM | null>(`/campaigns/${campaignId}/combat`),
+  setCombat: (campaignId: string, state: CombatDM) =>
+    request<CombatDM>(`/campaigns/${campaignId}/combat`, { method: "PUT", body: JSON.stringify(state) }),
+  endCombat: (campaignId: string) => request<void>(`/campaigns/${campaignId}/combat`, { method: "DELETE" }),
   listCards: (campaignId: string) => request<Card[]>(`/campaigns/${campaignId}/cards`),
   createCard: (campaignId: string, data: Partial<Card>) =>
     request<Card>(`/campaigns/${campaignId}/cards`, { method: "POST", body: JSON.stringify(data) }),
@@ -326,6 +332,11 @@ export const api = {
   },
   playerDeleteCard: (shareToken: string, claimToken: string | null | undefined, cardId: string) =>
     request<void>(playPath(`/play/cards/${cardId}`, shareToken, claimToken), { method: "DELETE" }, false),
+  playerCombat: (shareToken: string) => request<CombatPublic | null>(playPath("/play/combat", shareToken), {}, false),
+  playerRollInitiative: (shareToken: string, claimToken: string | null | undefined, bonus: number) =>
+    request<{ total: number; combat: CombatPublic }>(playPath("/play/combat/initiative", shareToken, claimToken), { method: "POST", body: JSON.stringify({ bonus }) }, false),
+  playerTokenStatus: (shareToken: string, claimToken: string | null | undefined, tokenId: string, data: { hp?: number | null; hp_max?: number | null; conditions?: string[] }) =>
+    request<Token>(playPath(`/play/tokens/${tokenId}/status`, shareToken, claimToken), { method: "POST", body: JSON.stringify(data) }, false),
   playerDiceLog: (shareToken: string) => request<DiceRoll[]>(`/play/dice?share_token=${encodeURIComponent(shareToken)}`, {}, false),
   playerRoll: (shareToken: string, formula: string, visibility: string, player_name: string, label?: string) =>
     request<DiceRoll>(`/play/roll?share_token=${encodeURIComponent(shareToken)}`, {

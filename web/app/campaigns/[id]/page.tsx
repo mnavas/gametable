@@ -10,10 +10,11 @@ import CreatureEditor from "../../../components/CreatureEditor";
 import DicePanel from "../../../components/DicePanel";
 import InvitePopover from "../../../components/InvitePopover";
 import NotesEditor from "../../../components/NotesEditor";
-import { snapToGrid, type CanvasTool } from "../../../components/TableCanvas";
+import { CombatSetup, StatusEditor, TurnStrip, stepTurn } from "../../../components/Combat";
+import { snapToGrid, type CanvasTool, type Ping } from "../../../components/TableCanvas";
 import { ConnectionDot, Logo, ShortcutSheet, friendlyError, isTyping, useUI } from "../../../components/ui";
 import { ApiError, api, getToken, mediaUrl } from "../../../lib/api";
-import type { Campaign, Card, CardEvent, CardKind, Creature, DiceRoll, FogShape, GalleryImage, GameMap, Note, Seat, Token, Viewer } from "../../../lib/types";
+import type { Campaign, Card, CardEvent, CardKind, CombatDM, Creature, DiceRoll, FogShape, GalleryImage, GameMap, Note, Seat, Token, Viewer } from "../../../lib/types";
 import { dmSocketUrl, useWS, type WSMessage } from "../../../lib/useWS";
 
 const TableCanvas = dynamic(() => import("../../../components/TableCanvas"), { ssr: false });
@@ -76,7 +77,17 @@ const SHORTCUTS = [
       ["Wheel", "Zoom"],
       ["+ −", "Zoom in / out"],
       ["0", "Fit map"],
-      ["Alt", "Drag without grid snap"],
+      ["Alt+drag", "Move a token without grid snap"],
+      ["Alt+click", "Ping — everyone sees it"],
+      ["Shift+Alt+click", "Look here — moves every player's view"],
+      ["Hold", "Ping on a touch screen"],
+    ] as [string, string][],
+  },
+  {
+    title: "Combat",
+    keys: [
+      ["N", "Next turn"],
+      ["Shift+N", "Previous turn"],
     ] as [string, string][],
   },
   {
@@ -121,6 +132,9 @@ export default function DMSessionPage() {
   const [showInvite, setShowInvite] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [combat, setCombatState] = useState<CombatDM | null>(null);
+  const [showCombat, setShowCombat] = useState(false);
+  const [pings, setPings] = useState<Ping[]>([]);
 
   const creatureById = useMemo(() => new Map(creatures.map((c) => [c.id, c])), [creatures]);
   const selected = tokens.find((t) => t.id === selectedId) ?? null;
@@ -188,7 +202,16 @@ export default function DMSessionPage() {
         break;
       case "state":
         if (Array.isArray(msg.cards)) setCards(msg.cards as Card[]);
+        if ("combat" in msg) setCombatState((msg.combat as CombatDM | null) ?? null);
         break;
+      case "combat":
+        setCombatState((msg.combat as CombatDM | null) ?? null);
+        break;
+      case "ping": {
+        const p: Ping = { id: Math.random(), x: Number(msg.x), y: Number(msg.y), color: String(msg.color || "#fbbf24"), name: String(msg.name || ""), at: performance.now() };
+        setPings((prev) => [...prev.filter((q) => p.at - q.at < 3000), p]);
+        break;
+      }
       case "cards": {
         setCards((msg.cards as Card[]) ?? []);
         const ev = msg.event as CardEvent | undefined;
@@ -198,7 +221,50 @@ export default function DMSessionPage() {
       }
     }
   }, [toast]);
-  const { status } = useWS(jwt ? dmSocketUrl(campaignId, jwt) : null, onMessage);
+  const { status, send } = useWS(jwt ? dmSocketUrl(campaignId, jwt) : null, onMessage);
+
+  // -------------------------------------------------------------- combat ---
+  const combatRef = useRef(combat);
+  combatRef.current = combat;
+  async function saveCombat(next: CombatDM) {
+    setCombatState(next); // the strip moves now; the server echoes it back
+    try {
+      setCombatState(await api.setCombat(campaignId, next));
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't update the fight."), { kind: "error" });
+    }
+  }
+  function nextTurn(dir: 1 | -1) {
+    const c = combatRef.current;
+    if (!c) return;
+    const n = stepTurn(c, dir);
+    if (n.round !== c.round && dir === 1) toast(`Round ${n.round}`, { kind: "ok" });
+    saveCombat(n);
+  }
+  async function endCombat() {
+    const prev = combatRef.current;
+    if (!prev) return;
+    try {
+      await api.endCombat(campaignId);
+      setCombatState(null);
+      pushUndo("End the fight", async () => {
+        setCombatState(await api.setCombat(campaignId, prev));
+      }, `The fight is over · round ${prev.round}`);
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't end the fight."), { kind: "error" });
+    }
+  }
+  const activeEntry = combat?.entries[combat.turn] ?? null;
+
+  async function setTokenStatus(t: Token, patch: { hp?: number | null; hp_max?: number | null; conditions?: string[] }) {
+    setTokens((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...patch } : x)));
+    try {
+      const u = await api.updateToken(t.id, patch);
+      setTokens((prev) => upsert(prev, u));
+    } catch (err) {
+      toast(friendlyError(err, "Couldn't save that."), { kind: "error" });
+    }
+  }
 
   // -------------------------------------------------------- initial load ---
   const load = useCallback(async () => {
@@ -599,12 +665,16 @@ export default function DMSessionPage() {
   }
 
   // ------------------------------------------------------------ keyboard ---
-  const keyState = useRef({ selected, tool, editingCreature, editingNote, showBestiary, showInvite, showKeys });
-  keyState.current = { selected, tool, editingCreature, editingNote, showBestiary, showInvite, showKeys };
+  const keyState = useRef({ selected, tool, editingCreature, editingNote, showBestiary, showInvite, showKeys, showCombat });
+  keyState.current = { selected, tool, editingCreature, editingNote, showBestiary, showInvite, showKeys, showCombat };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = keyState.current;
       if (isTyping(e) || s.editingCreature || s.editingNote || s.showBestiary || s.showKeys) return;
+      if (s.showCombat) {
+        if (e.key === "Escape") setShowCombat(false);
+        return;
+      }
       const k = e.key;
       if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") {
         e.preventDefault();
@@ -613,6 +683,7 @@ export default function DMSessionPage() {
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (k === "?") setShowKeys(true);
+      else if ((k === "n" || k === "N") && combatRef.current) nextTurn(e.shiftKey ? -1 : 1);
       else if (k === "v" || k === "V") setTool("select");
       else if (k === "r" || k === "R") {
         setTool("reveal");
@@ -891,6 +962,9 @@ export default function DMSessionPage() {
                 onTokenClick={(t) => setSelectedId(t.id === selectedId ? null : t.id)}
                 onBackgroundClick={() => setSelectedId(null)}
                 onFogRect={onFogRect}
+                activeTokenId={activeEntry?.token_id ?? null}
+                pings={pings}
+                onPing={(x, y, lead) => send({ type: "ping", x, y, lead })}
                 acceptDrag={(e) => e.dataTransfer.types.includes(CREATURE_MIME) || e.dataTransfer.types.includes("Files")}
                 onDrop={(e, world) => {
                   const id = e.dataTransfer.getData(CREATURE_MIME);
@@ -907,7 +981,25 @@ export default function DMSessionPage() {
                 <RailBtn icon="☁" label="Cover with fog — drag a rectangle" k="C" active={tool === "cover"} onClick={() => { setTool("cover"); setSelectedId(null); }} />
                 <div className="rail-sep" />
                 <RailBtn icon="↶" label="Undo (Ctrl+Z)" onClick={undo} />
+                <div className="rail-sep" />
+                <RailBtn icon="⚔" label={combat ? "Edit the fight" : "Start a fight — turn order"} active={!!combat} onClick={() => setShowCombat(true)} />
               </div>
+
+              {combat && tool === "select" && (
+                <TurnStrip
+                  isDM
+                  round={combat.round}
+                  entries={combat.entries}
+                  currentId={activeEntry?.id ?? null}
+                  tokens={tokens}
+                  tokenImage={(t) => (t.creature_id ? creatureById.get(t.creature_id)?.token_image_path ?? null : null)}
+                  onPrev={() => nextTurn(-1)}
+                  onNext={() => nextTurn(1)}
+                  onEdit={() => setShowCombat(true)}
+                  onEnd={endCombat}
+                  onPick={(e) => e.token_id && setSelectedId(e.token_id)}
+                />
+              )}
 
               {/* Contextual options bar */}
               {tool !== "select" && (
@@ -926,6 +1018,8 @@ export default function DMSessionPage() {
               {selected && tool === "select" && (
                 <TokenInspector
                   token={selected}
+                  top={combat ? 68 : 12}
+                  onStatus={(patch) => setTokenStatus(selected, patch)}
                   creature={selected.creature_id ? creatureById.get(selected.creature_id) ?? null : null}
                   seat={seats.find((s) => s.id === selected.owner_seat_id) ?? null}
                   onToggleHidden={() => toggleHidden(selected)}
@@ -960,6 +1054,20 @@ export default function DMSessionPage() {
         </aside>
       </div>
 
+      {showCombat && activeMap && (
+        <CombatSetup
+          tokens={tokens}
+          seats={seats}
+          current={combat}
+          onClose={() => setShowCombat(false)}
+          onSave={(c) => {
+            setShowCombat(false);
+            const starting = !combat;
+            saveCombat(c);
+            if (starting) toast("⚔ Fight on! Players see the order. Press N for the next turn.", { kind: "ok", ms: 5000 });
+          }}
+        />
+      )}
       {editingCreature && (
         <CreatureEditor
           creature={editingCreature}
@@ -994,6 +1102,9 @@ export default function DMSessionPage() {
           onDelete={editingCard.card ? () => deleteCard(editingCard.card!) : undefined}
           onDuplicate={editingCard.card ? () => duplicateCard(editingCard.card!) : undefined}
           onClose={() => setEditingCard(null)}
+          onRoll={(f, label) => {
+            api.dmRoll(campaignId, f, "public", label).catch((err) => toast(friendlyError(err, "Couldn't roll."), { kind: "error" }));
+          }}
         />
       )}
       {showKeys && <ShortcutSheet groups={SHORTCUTS} onClose={() => setShowKeys(false)} />}
@@ -1101,6 +1212,8 @@ function CanvasEmpty({ busy, onFile, hasMaps, onPick }: { busy: boolean; onFile:
 
 function TokenInspector({
   token,
+  top,
+  onStatus,
   creature,
   seat,
   onToggleHidden,
@@ -1110,6 +1223,8 @@ function TokenInspector({
   onClose,
 }: {
   token: Token;
+  top: number;
+  onStatus: (patch: { hp?: number | null; hp_max?: number | null; conditions?: string[] }) => void;
   creature: Creature | null;
   seat: Seat | null;
   onToggleHidden: () => void;
@@ -1120,7 +1235,7 @@ function TokenInspector({
 }) {
   const hidden = !!token.hidden_from_players;
   return (
-    <div className="floating" style={{ position: "absolute", right: 12, top: 12, width: 292, padding: 12 }}>
+    <div className="floating" style={{ position: "absolute", right: 12, top, width: 292, padding: 12, zIndex: 5, maxHeight: `calc(100% - ${top + 64}px)`, overflowY: "auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         {creature?.token_image_path ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -1151,6 +1266,12 @@ function TokenInspector({
           <button className="btn btn-sm" onClick={() => onEdit(creature)} title="Edit creature (E)">Edit</button>
         )}
         <button className="btn btn-sm btn-danger" onClick={onRemove} title="Remove from map (Del) — undoable">Remove</button>
+      </div>
+      <div style={{ borderTop: "1px solid var(--line)", marginTop: 10, paddingTop: 10 }}>
+        <StatusEditor key={token.id} hp={token.hp} hpMax={token.hp_max} conditions={token.conditions ?? []} onChange={onStatus} />
+        <p className="faint" style={{ fontSize: 11, margin: "6px 0 0" }}>
+          {token.owner_seat_id ? "The party sees this health bar." : "Only you see this health; everyone sees conditions."}
+        </p>
       </div>
     </div>
   );

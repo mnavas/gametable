@@ -11,6 +11,8 @@ filled as the map/token endpoints land (see TODO markers).
 """
 from __future__ import annotations
 
+import math
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -26,6 +28,7 @@ from ..schemas import GalleryImageOut, MapDM, MapPublic, TokenDM, TokenPublic
 from ..security import decode_access_token
 
 from .cards import cards_for
+from .combat import dm_combat, public_combat
 
 router = APIRouter(tags=["realtime"])
 
@@ -77,6 +80,7 @@ async def dm_socket(websocket: WebSocket, campaign_id: uuid.UUID, token: str = Q
         dm_name = user.display_name
         snapshot = build_snapshot(db, campaign, is_dm=True)
         snapshot["cards"] = cards_for(db, campaign.id, is_dm=True, seat_id=None)
+        snapshot["combat"] = dm_combat(db, campaign)
 
     conn = Connection(ws=websocket, is_dm=True, name=dm_name, color="#f0c060")
     await hub.connect(campaign_id, conn)
@@ -115,14 +119,18 @@ async def player_socket(
             )
             if claimed:
                 seat_id = claimed.id
+        seat_color = None
         if seat_id:
             seat = db.get(PlayerSeat, seat_id)
             seat_name = seat.name if seat else None
+            seat_color = seat.color if seat else None
         campaign = db.get(Campaign, campaign_id)
         snapshot = build_snapshot(db, campaign, is_dm=False)
         snapshot["cards"] = cards_for(db, campaign.id, is_dm=False, seat_id=seat_id)
+        snapshot["combat"] = public_combat(db, campaign)
 
-    conn = Connection(ws=websocket, is_dm=False, seat_id=seat_id, name=seat_name or "Player")
+    conn = Connection(ws=websocket, is_dm=False, seat_id=seat_id, name=seat_name or "Player",
+                      color=seat_color or "#8aa0ff")
     await hub.connect(campaign_id, conn)
     await websocket.send_json(snapshot)
     await hub.broadcast_presence(campaign_id)
@@ -142,8 +150,20 @@ async def _pump(campaign_id: uuid.UUID, conn: Connection) -> None:
         mtype = msg.get("type")
 
         if mtype == "ping":
-            # Transient pointer ping — broadcast to everyone.
-            await hub.broadcast(campaign_id, {"type": "ping", "x": msg.get("x"), "y": msg.get("y")})
+            # "Look here": a short-lived marker on the map for everyone, in the
+            # sender's colour. The DM can also pull every player's view to it.
+            try:
+                x, y = float(msg.get("x")), float(msg.get("y"))
+            except (TypeError, ValueError):
+                continue
+            now = time.monotonic()
+            if now - conn.last_ping < 0.35 or not (math.isfinite(x) and math.isfinite(y)):
+                continue  # a held-down key or a flood: drop it
+            conn.last_ping = now
+            await hub.broadcast(campaign_id, {
+                "type": "ping", "x": x, "y": y, "name": conn.name, "color": conn.color,
+                "is_dm": conn.is_dm, "lead": bool(msg.get("lead")) and conn.is_dm,
+            })
 
         elif mtype == "presence":
             # A viewer set their display name / color.

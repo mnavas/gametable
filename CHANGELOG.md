@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.4.0 — 2026-12-25 · Fights
+
+Turn order, health and conditions, pings, and dice you can roll straight off a card.
+
+### For the DM
+- **⚔ Combat tracker.** Press ⚔ on the map's tool rail. The party and every token players
+  can see start ticked; tick hidden monsters to bring them in. Type initiative, roll it
+  with 🎲, or **Roll for everyone but the players**, and leave the players' blank so they
+  roll their own. Add turns that aren't tokens (a lair action, a collapsing ceiling).
+- **The turn strip** sits on top of the map: whose turn it is in gold, the round, and each
+  creature's initiative. **N** for the next turn (**Shift+N** back), a new round when it
+  wraps. Click a chip to select that token. ✎ edits the order mid-fight; ✕ ends the fight
+  (undoable).
+- **Hidden monsters stay secret in the order.** Players never see a hidden token's entry
+  (or one you tick "Hide"). When one of them acts, players just see "The DM" taking a turn.
+- **Health and conditions** on every token: the token panel has HP / max, a damage-or-heal
+  box, and condition chips (Prone, Poisoned, Concentrating… or type your own). Tokens show
+  a health bar and condition badges on the map.
+- **A monster's health is yours.** Players see conditions on any token they can see, but
+  hit points only on the party's own tokens.
+
+### For players
+- **The turn order** appears at the top of your map when a fight starts. If your character
+  is in it, **🎲 Roll initiative** rolls d20 + your bonus (remembered for next time), in the
+  open, and puts you in your place.
+- **"⚔ Your turn!"** flashes when it's you, and your phone buzzes.
+- **Your character's health and conditions** sit in the side panel (the Dice tab on a
+  phone): set max HP once, then type a number and press **Damage** or **Heal**.
+
+### Everyone
+- **Ping the map:** **Alt+click** (or **press and hold** on a touch screen) drops rings in your
+  colour with your name. The DM's **Shift+Alt+click** is "look here": it moves every
+  player's view to that spot.
+- **Dice on cards roll.** A card that says `1d6 + 1` shows it as a 🎲 button: tap it to
+  roll in the open, labelled with the card ("Rising-sun mace · Damage").
+
+### Also
+- Health and conditions travel in exported bundles. A fight in progress doesn't.
+
 ## 0.3.0 — 2026-12-25 · Cards
 
 Items, quests, spells and clues you can hand around the table.
