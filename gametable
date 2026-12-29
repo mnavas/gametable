@@ -1,0 +1,18 @@
+#!/bin/sh
+# GameTable on Mac and Linux. In this folder:  ./gametable <command>
+cd "$(dirname "$0")" || exit 1
+
+# A new Mac has a python3 that only offers to install Apple's developer tools: skip it.
+if command -v python3 >/dev/null 2>&1 &&
+   { [ "$(command -v python3)" != /usr/bin/python3 ] || [ "$(uname)" != Darwin ] || xcode-select -p >/dev/null 2>&1; }; then
+    exec python3 gametable.py "$@"
+fi
+
+# No Python on this computer: use a private copy, kept inside this folder.
+export UV_UNMANAGED_INSTALL="$PWD/.tools" UV_PYTHON_INSTALL_DIR="$PWD/.tools/python" UV_NO_CACHE=1
+if [ ! -x .tools/uv ]; then
+    echo "Getting a private copy of Python (once)…"
+    curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1
+    [ -x .tools/uv ] || { echo "Could not download Python. Check your internet connection and try again."; exit 1; }
+fi
+exec .tools/uv run --quiet --no-project --managed-python --python 3.12 gametable.py "$@"

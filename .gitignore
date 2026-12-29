@@ -33,3 +33,6 @@ backend/media/
 .vscode/
 .idea/
 .DS_Store
+
+# private Python for computers without one
+.tools/
