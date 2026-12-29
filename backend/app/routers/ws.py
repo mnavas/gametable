@@ -22,13 +22,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import SessionLocal
-from ..models import Campaign, GalleryImage, Map, PlayerSeat, ShareLink, Token, User
+from ..models import Campaign, GalleryImage, Map, PlayerSeat, ShareLink, Token
 from ..realtime import Connection, hub
-from ..schemas import GalleryImageOut, MapDM, MapPublic, TokenDM, TokenPublic
-from ..security import decode_access_token
+from ..schemas import GalleryImageOut, MapDM, MapPublic, TokenDM
+from ..deps import user_from_token
+from ..visible import public_tokens, push_tokens
 
 from .cards import cards_for
-from .combat import dm_combat, public_combat
+from .combat import broadcast_combat, dm_combat, public_combat
 
 router = APIRouter(tags=["realtime"])
 
@@ -52,10 +53,7 @@ def build_snapshot(db: Session, campaign: Campaign, is_dm: bool) -> dict:
                 mp = MapPublic.model_validate(m).model_dump(mode="json")
                 mp["fog"] = {"revealed": (m.fog or {}).get("revealed", [])}
                 data["map"] = mp
-                toks = db.scalars(
-                    select(Token).where(Token.map_id == m.id, Token.hidden_from_players.is_(False)).order_by(Token.z_index)
-                ).all()
-                data["tokens"] = [TokenPublic.model_validate(t).model_dump(mode="json") for t in toks]
+                data["tokens"] = public_tokens(db, m)
 
     if campaign.active_image_id:
         img = db.get(GalleryImage, campaign.active_image_id)
@@ -67,12 +65,8 @@ def build_snapshot(db: Session, campaign: Campaign, is_dm: bool) -> dict:
 
 @router.websocket("/ws/dm")
 async def dm_socket(websocket: WebSocket, campaign_id: uuid.UUID, token: str = Query(...)):
-    subject = decode_access_token(token)
-    if not subject:
-        await websocket.close(code=4401)
-        return
     with SessionLocal() as db:
-        user = db.get(User, uuid.UUID(subject))
+        user = user_from_token(db, token)
         campaign = db.get(Campaign, campaign_id)
         if not user or not campaign or campaign.owner_id != user.id:
             await websocket.close(code=4403)
@@ -107,7 +101,7 @@ async def player_socket(
         if link.expires_at and link.expires_at < datetime.now(timezone.utc):
             await websocket.close(code=4410)
             return
-        campaign_id = link.campaign_id
+        campaign_id, link_id = link.campaign_id, link.id
         seat_id = link.seat_id
         seat_name = None
         # A seat claimed over the shared link (picked a character) wins over the link's seat.
@@ -130,7 +124,7 @@ async def player_socket(
         snapshot["combat"] = public_combat(db, campaign)
 
     conn = Connection(ws=websocket, is_dm=False, seat_id=seat_id, name=seat_name or "Player",
-                      color=seat_color or "#8aa0ff")
+                      color=seat_color or "#8aa0ff", link_id=link_id)
     await hub.connect(campaign_id, conn)
     await websocket.send_json(snapshot)
     await hub.broadcast_presence(campaign_id)
@@ -147,7 +141,22 @@ async def _pump(campaign_id: uuid.UUID, conn: Connection) -> None:
     """Receive client messages and route them. See WEBSOCKET_PROTOCOL.md."""
     while True:
         msg = await conn.ws.receive_json()
+        if not isinstance(msg, dict):
+            continue
         mtype = msg.get("type")
+
+        if conn.screen_id:  # a TV only tells which part of the map it shows
+            if mtype == "screen_rect":
+                rect = msg.get("rect")
+                try:
+                    conn.rect = {k: float(rect[k]) for k in ("x", "y", "w", "h")}
+                except (TypeError, KeyError, ValueError):
+                    conn.rect = None
+                if conn.rect and not all(math.isfinite(v) for v in conn.rect.values()):
+                    conn.rect = None
+                await hub.broadcast(campaign_id, {"type": "screen_rect", "id": str(conn.screen_id), "rect": conn.rect},
+                                    dm_only=True)
+            continue
 
         if mtype == "ping":
             # "Look here": a short-lived marker on the map for everyone, in the
@@ -207,16 +216,16 @@ async def _handle_token_move(campaign_id: uuid.UUID, conn: Connection, msg: dict
             if token.locked or token.owner_seat_id is None or token.owner_seat_id != conn.seat_id:
                 return
 
-        token.x = float(x)
-        token.y = float(y)
+        try:
+            x, y = float(x), float(y)
+        except (TypeError, ValueError):
+            return
+        if not (abs(x) <= 1e6 and abs(y) <= 1e6):  # also stops NaN, which would blank every map
+            return
+        token.x, token.y = x, y
         db.commit()
         db.refresh(token)
-        hidden = token.hidden_from_players
-        dm_payload = {"type": "token_move", "token": TokenDM.model_validate(token).model_dump(mode="json")}
-        player_payload = {"type": "token_move", "token": TokenPublic.model_validate(token).model_dump(mode="json")}
-
-    # Hidden tokens never leak to players.
-    if hidden:
-        await hub.broadcast(campaign_id, dm_payload, dm_only=True)
-    else:
-        await hub.broadcast(campaign_id, dm_payload, player_payload=player_payload)
+        await push_tokens(db, m, {"type": "token_move", "token": TokenDM.model_validate(token).model_dump(mode="json")})
+        campaign = db.get(Campaign, campaign_id)
+        if campaign and campaign.combat:
+            await broadcast_combat(db, campaign)

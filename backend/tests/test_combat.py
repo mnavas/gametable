@@ -18,6 +18,7 @@ def board(t):
     m = c.post(f"/campaigns/{t.cid}/maps", headers=t.H, data={"name": "Cave", "width": 700, "height": 700},
                files={"file": ("m.png", PNG, "image/png")}).json()
     c.patch(f"/campaigns/{t.cid}", headers=t.H, json={"active_map_id": m["id"]})
+    c.post(f"/maps/{m['id']}/fog", headers=t.H, json={"op": "reveal", "shape": {"type": "rect", "x": 0, "y": 0, "w": 700, "h": 700}})
     tok = lambda **kw: c.post(f"/maps/{m['id']}/tokens", headers=t.H, json=kw).json()
     pip = tok(label="Pip", owner_seat_id=t.seats["Pip"], hp=12, hp_max=12)
     gob = tok(label="Goblin", hp=7, hp_max=7, conditions=["Prone"])

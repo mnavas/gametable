@@ -85,6 +85,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     display_name: Mapped[str] = mapped_column(String(120), nullable=False)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Sign-ins from before this moment stop working (a changed or reset password).
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at = _created_at()
 
     campaigns: Mapped[list[Campaign]] = relationship(
@@ -118,6 +120,9 @@ class Campaign(Base):
     # The fight in progress, or None: {round, turn, entries: [{id, token_id, name, init, bonus, hidden}]}.
     # Live session state: not exported in bundles.
     combat: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # On the house's "Tables tonight" page, for people who walk in: {blurb, when, level}.
+    table_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    table_info: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"), nullable=False)
     created_at = _created_at()
 
     owner: Mapped[User] = relationship(back_populates="campaigns")
@@ -150,9 +155,9 @@ class Map(Base):
 
     # Grid
     grid_type: Mapped[str] = mapped_column(String(20), default="square", nullable=False)  # square|hex|none
-    grid_size: Mapped[int] = mapped_column(Integer, default=70, nullable=False)  # px per cell
-    grid_offset_x: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    grid_offset_y: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    grid_size: Mapped[float] = mapped_column(Float, default=70, nullable=False)  # px per cell
+    grid_offset_x: Mapped[float] = mapped_column(Float, default=0, nullable=False)
+    grid_offset_y: Mapped[float] = mapped_column(Float, default=0, nullable=False)
     grid_color: Mapped[str] = mapped_column(String(32), default="#000000", nullable=False)
     unit_per_cell: Mapped[float] = mapped_column(Float, default=5.0, nullable=False)  # distance one cell is, in the game's own unit (e.g. 5 ft)
 
@@ -209,7 +214,7 @@ class Token(Base):
     label: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     x: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     y: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
-    size: Mapped[int] = mapped_column(Integer, default=1, nullable=False)  # in cells
+    size: Mapped[float] = mapped_column(Float, default=1, nullable=False)  # in cells
     rotation: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     color: Mapped[str] = mapped_column(String(32), default="#888888", nullable=False)
     border_color: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -343,12 +348,43 @@ class ShareLink(Base):
     seat_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("player_seats.id", ondelete="SET NULL"), nullable=True
     )
-    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)  # never used
     revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at = _created_at()
 
     campaign: Mapped[Campaign] = relationship(back_populates="share_links")
+
+
+class Screen(Base):
+    """A TV, projector or spare monitor that shows a table.
+
+    It opens /tv, gets a short `code` to show and a `secret` to keep. A DM types the
+    code to put their table on it. It only ever receives what players may see.
+    """
+    __tablename__ = "screens"
+
+    id = _uuid_pk()
+    code: Mapped[str] = mapped_column(String(8), unique=True, index=True, nullable=False)
+    secret: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    # About the glass (its size, to draw real inches) and what goes on it.
+    settings: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    # Where it is looking: {mode, x, y, blank, calibrate}
+    view: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+    created_at = _created_at()
+
+
+class HouseSetting(Base):
+    """What the person who runs this server chose (see house.py)."""
+    __tablename__ = "house_settings"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB, nullable=False)
 
 
 class DiceRoll(Base):

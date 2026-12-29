@@ -33,6 +33,7 @@ from ..schemas import (
 )
 from ..security import DiceError, roll_formula
 from ..models import Note
+from ..visible import visible_tokens
 
 router = APIRouter(prefix="/play", tags=["player"])
 
@@ -177,10 +178,7 @@ def player_state(
             # Players only ever get the revealed fog set.
             fog_revealed = {"revealed": (m.fog or {}).get("revealed", [])}
             active_map = MapPublic.model_validate(m).model_copy(update={"fog": fog_revealed})
-            visible = db.scalars(
-                select(Token).where(Token.map_id == m.id, Token.hidden_from_players.is_(False)).order_by(Token.z_index)
-            ).all()
-            tokens = [TokenPublic.model_validate(t) for t in visible]
+            tokens = [TokenPublic.model_validate(t) for t in visible_tokens(db, m)]
 
     active_image = None
     if campaign.active_image_id:
@@ -236,6 +234,7 @@ async def player_roll(
     payload: PlayerRollRequest,
     ctx: PlayerContext = Depends(get_player_context),
     db: Session = Depends(get_db),
+    claim_token: str | None = Query(default=None),
 ):
     try:
         detail = roll_formula(payload.formula)
@@ -248,7 +247,7 @@ async def player_roll(
         campaign_id=ctx.campaign.id,
         roller_type="player",
         roller_name=payload.player_name,
-        seat_id=ctx.seat_id,
+        seat_id=_resolve_seat(db, ctx.campaign.id, claim_token) or ctx.seat_id,
         formula=payload.formula,
         detail=detail,
         total=detail["total"],

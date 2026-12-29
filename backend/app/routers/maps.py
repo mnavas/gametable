@@ -14,6 +14,8 @@ from ..deps import get_owned_campaign, get_owned_map
 from ..models import Campaign, Map
 from ..realtime import hub
 from ..schemas import FogUpdate, MapDM, MapUpdate
+from ..visible import push_tokens
+from .combat import broadcast_combat
 
 router = APIRouter(tags=["maps"])
 
@@ -48,18 +50,28 @@ def get_map(m: Map = Depends(get_owned_map)):
 
 
 @router.patch("/maps/{map_id}", response_model=MapDM)
-def update_map(payload: MapUpdate, m: Map = Depends(get_owned_map), db: Session = Depends(get_db)):
-    for key, value in payload.model_dump(exclude_unset=True).items():
+async def update_map(payload: MapUpdate, m: Map = Depends(get_owned_map), db: Session = Depends(get_db)):
+    for key, value in payload.model_dump(exclude_unset=True, exclude_none=True).items():
         setattr(m, key, value)
     db.commit()
     db.refresh(m)
+    campaign = db.get(Campaign, m.campaign_id)
+    if campaign and campaign.active_map_id == m.id:
+        grid = {k: getattr(m, k) for k in ("name", "grid_type", "grid_size", "grid_offset_x", "grid_offset_y",
+                                           "grid_color", "unit_per_cell")}
+        await hub.broadcast(m.campaign_id, {"type": "map_update", "map_id": str(m.id), "map": grid})
+        await push_tokens(db, m, None)  # a bigger square can bring a token out of the fog
     return m
 
 
 @router.delete("/maps/{map_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_map(m: Map = Depends(get_owned_map), db: Session = Depends(get_db)):
+async def delete_map(m: Map = Depends(get_owned_map), db: Session = Depends(get_db)):
+    cid, campaign = m.campaign_id, db.get(Campaign, m.campaign_id)
+    on_table = campaign and campaign.active_map_id == m.id
     db.delete(m)
     db.commit()
+    if on_table:
+        await hub.broadcast(cid, {"type": "active_map", "map_id": None})
 
 
 @router.post("/maps/{map_id}/fog", response_model=MapDM)
@@ -104,4 +116,7 @@ async def update_fog(payload: FogUpdate, m: Map = Depends(get_owned_map), db: Se
             {"type": "fog", "map_id": str(m.id), "fog": m.fog},
             player_payload={"type": "fog", "map_id": str(m.id), "fog": {"revealed": revealed}},
         )
+        await push_tokens(db, m, None)
+        if campaign.combat:
+            await broadcast_combat(db, campaign)
     return m

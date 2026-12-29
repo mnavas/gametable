@@ -19,6 +19,7 @@ from ..models import Campaign, DiceRoll, Map, PlayerSeat, Token
 from ..realtime import hub
 from ..schemas import CombatState, DiceRollOut, InitiativeRoll
 from ..security import roll_formula
+from ..visible import token_visible
 
 router = APIRouter(tags=["combat"])
 
@@ -54,7 +55,7 @@ def public_combat(db: Session, campaign: Campaign) -> dict | None:
     visible = []
     for e in entries:
         t = toks.get(str(e.get("token_id"))) if e.get("token_id") else None
-        if e.get("hidden") or (e.get("token_id") and (t is None or t.hidden_from_players)):
+        if e.get("hidden") or (e.get("token_id") and (t is None or not token_visible(t, t.map))):
             continue
         visible.append({"id": e["id"], "name": e.get("name") or (t.label if t else ""), "init": e.get("init"),
                         "token_id": e.get("token_id"), "owner_seat_id": str(t.owner_seat_id) if t and t.owner_seat_id else None})

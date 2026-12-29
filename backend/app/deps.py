@@ -10,8 +10,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import Campaign, Creature, Map, ShareLink, Token
+from .models import Campaign, Creature, Map, ShareLink, Token, User
 from .security import decode_access_token
+
+
+def user_from_token(db: Session, token: str) -> User | None:
+    """The DM a sign-in belongs to. None if it expired or their password changed since."""
+    claims = decode_access_token(token)
+    if not claims:
+        return None
+    try:
+        user = db.get(User, uuid.UUID(claims["sub"]))
+    except (KeyError, ValueError):
+        return None
+    if user and user.password_changed_at and claims.get("iat", 0) < int(user.password_changed_at.timestamp()):
+        return None
+    return user
 
 
 def get_current_user(
@@ -19,17 +33,17 @@ def get_current_user(
     db: Session = Depends(get_db),
 ):
     """Resolve the logged-in DM from a Bearer token."""
-    from .models import User
-
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing bearer token")
-    token = authorization.split(" ", 1)[1]
-    subject = decode_access_token(token)
-    if not subject:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
-    user = db.get(User, uuid.UUID(subject))
+    user = user_from_token(db, authorization.split(" ", 1)[1])
     if not user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
+    return user
+
+
+def get_admin(user=Depends(get_current_user)):
+    if not user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the person who runs this GameTable can do that")
     return user
 
 

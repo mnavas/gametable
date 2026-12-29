@@ -21,6 +21,9 @@ class Connection:
     name: str = "Player"
     color: str = "#8aa0ff"
     last_ping: float = 0.0
+    link_id: uuid.UUID | None = None    # the share link they came in with
+    screen_id: uuid.UUID | None = None  # a TV: sees what players see, says nothing
+    rect: dict | None = None            # the part of the map that TV shows
 
 
 @dataclass
@@ -97,13 +100,29 @@ class Hub:
         for conn in dead:
             await self.disconnect(campaign_id, conn)
 
+    async def kick(self, campaign_id: uuid.UUID, who, message: dict | None = None) -> None:
+        """Close the connections `who(conn)` picks, after an optional last message."""
+        room = self._rooms.get(campaign_id)
+        for conn in [c for c in (room.connections if room else []) if not c.is_dm and who(c)]:
+            try:
+                if message:
+                    await conn.ws.send_json(message)
+                await conn.ws.close(code=4404)
+            except Exception:
+                pass
+            await self.disconnect(campaign_id, conn)
+
+    def screens(self, campaign_id: uuid.UUID) -> dict[uuid.UUID, "Connection"]:
+        room = self._rooms.get(campaign_id)
+        return {c.screen_id: c for c in (room.connections if room else []) if c.screen_id}
+
     def presence(self, campaign_id: uuid.UUID) -> list[dict]:
         room = self._rooms.get(campaign_id)
         if not room:
             return []
         return [
             {"is_dm": c.is_dm, "name": c.name, "color": c.color, "seat_id": str(c.seat_id) if c.seat_id else None}
-            for c in room.connections
+            for c in room.connections if not c.screen_id
         ]
 
     async def broadcast_presence(self, campaign_id: uuid.UUID) -> None:

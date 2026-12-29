@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import storage
 from ..database import get_db
 from ..deps import get_current_user, get_owned_campaign
-from ..models import Campaign, DiceRoll, ShareLink
+from ..models import Campaign, DiceRoll, GalleryImage, Map, ShareLink
 from ..realtime import hub
 from ..schemas import (
     CampaignCreate,
@@ -20,7 +21,7 @@ from ..schemas import (
     ShareLinkCreate,
     ShareLinkOut,
 )
-from ..security import generate_share_token, hash_password, roll_formula, DiceError
+from ..security import generate_share_token, roll_formula, DiceError
 from fastapi import HTTPException
 
 router = APIRouter(prefix="/campaigns", tags=["campaigns"])
@@ -55,7 +56,18 @@ async def update_campaign(
     db: Session = Depends(get_db),
 ):
     data = payload.model_dump(exclude_unset=True)
+    # Only this campaign's own maps and images can go on its table.
+    if data.get("active_map_id"):
+        m = db.get(Map, data["active_map_id"])
+        if not m or m.campaign_id != campaign.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Map not found")
+    if data.get("active_image_id"):
+        img = db.get(GalleryImage, data["active_image_id"])
+        if not img or img.campaign_id != campaign.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Image not found")
     for key, value in data.items():
+        if value is None and key in ("name", "description", "table_open", "table_info"):
+            continue
         setattr(campaign, key, value)
     db.commit()
     db.refresh(campaign)
@@ -69,9 +81,12 @@ async def update_campaign(
 
 
 @router.delete("/{campaign_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_campaign(campaign: Campaign = Depends(get_owned_campaign), db: Session = Depends(get_db)):
+async def delete_campaign(campaign: Campaign = Depends(get_owned_campaign), db: Session = Depends(get_db)):
+    cid = campaign.id
     db.delete(campaign)
     db.commit()
+    storage.delete_campaign_media(cid)
+    await hub.kick(cid, lambda c: True)
 
 
 # --- Share links ------------------------------------------------------------
@@ -93,7 +108,6 @@ def create_share_link(
         label=payload.label,
         kind=payload.kind,
         seat_id=payload.seat_id,
-        password_hash=hash_password(payload.password) if payload.password else None,
         expires_at=payload.expires_at,
     )
     db.add(link)
@@ -103,7 +117,7 @@ def create_share_link(
 
 
 @router.delete("/{campaign_id}/share-links/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
-def revoke_share_link(
+async def revoke_share_link(
     link_id: uuid.UUID,
     campaign: Campaign = Depends(get_owned_campaign),
     db: Session = Depends(get_db),
@@ -112,6 +126,8 @@ def revoke_share_link(
     if link and link.campaign_id == campaign.id:
         link.revoked = True
         db.commit()
+        # whoever came in with it leaves now, not when they next reload
+        await hub.kick(campaign.id, lambda c: c.link_id == link.id)
 
 
 # --- Dice (DM) --------------------------------------------------------------

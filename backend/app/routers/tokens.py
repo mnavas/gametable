@@ -10,12 +10,13 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import PlayerContext, get_owned_map, get_owned_token, get_player_context
 from ..models import Campaign, Creature, Map, PlayerSeat, Token
-from ..realtime import hub
 from ..schemas import TokenCreate, TokenDM, TokenPublic, TokenStatus, TokenUpdate
+from ..visible import push_tokens
 from .combat import broadcast_combat
 from .player import broadcast_seats
 
 router = APIRouter(tags=["tokens"])
+_MAY_BE_EMPTY = {"border_color", "owner_seat_id", "hp", "hp_max"}
 
 
 def _ensure_seat_for_player(db: Session, token: Token, campaign_id) -> bool:
@@ -43,19 +44,10 @@ def _ensure_seat_for_player(db: Session, token: Token, campaign_id) -> bool:
 
 
 async def _broadcast_upsert(db: Session, token: Token) -> None:
-    """Send the full token to the DM; send the public token to players unless hidden."""
+    """The DM gets the full token; players the list of tokens they may see."""
     m = db.get(Map, token.map_id)
-    if not m:
-        return
-    dm_event = {"type": "token_upsert", "token": TokenDM.model_validate(token).model_dump(mode="json")}
-    if token.hidden_from_players:
-        await hub.broadcast(m.campaign_id, dm_event, dm_only=True)
-    else:
-        player_event = {
-            "type": "token_upsert",
-            "token": TokenPublic.model_validate(token).model_dump(mode="json"),
-        }
-        await hub.broadcast(m.campaign_id, dm_event, player_payload=player_event)
+    if m:
+        await push_tokens(db, m, {"type": "token_upsert", "token": TokenDM.model_validate(token).model_dump(mode="json")})
 
 
 @router.get("/maps/{map_id}/tokens", response_model=list[TokenDM])
@@ -85,21 +77,16 @@ async def update_token(
 ):
     was_hidden = token.hidden_from_players
     for key, value in payload.model_dump(exclude_unset=True).items():
+        if value is None and key not in _MAY_BE_EMPTY:
+            continue
         setattr(token, key, value)
     db.commit()
     db.refresh(token)
 
-    # If a token just became hidden, tell players (only) to remove it.
     m = db.get(Map, token.map_id)
-    if m and was_hidden is False and token.hidden_from_players is True:
-        await hub.broadcast(
-            m.campaign_id,
-            None,  # nothing new for the DM
-            player_payload={"type": "token_delete", "token_id": str(token.id)},
-        )
     await _broadcast_upsert(db, token)
     # Hiding or revealing a token in the fight changes the order players see.
-    if m and was_hidden != token.hidden_from_players:
+    if m and (was_hidden != token.hidden_from_players or "x" in payload.model_fields_set):
         campaign = db.get(Campaign, m.campaign_id)
         if campaign and campaign.combat:
             await broadcast_combat(db, campaign)
@@ -138,8 +125,8 @@ async def delete_token(token: Token = Depends(get_owned_token), db: Session = De
     token_id = str(token.id)
     db.delete(token)
     db.commit()
-    if campaign_id:
-        await hub.broadcast(campaign_id, {"type": "token_delete", "token_id": token_id})
+    if m and campaign_id:
+        await push_tokens(db, m, {"type": "token_delete", "token_id": token_id})
         campaign = db.get(Campaign, campaign_id)
         if campaign and campaign.combat:
             await broadcast_combat(db, campaign)

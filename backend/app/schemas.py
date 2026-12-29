@@ -18,6 +18,10 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, 
 Condition = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
 
+# A place on a map, in its pixels. NaN or infinity would break every client.
+Coord = Annotated[float, Field(ge=-1e6, le=1e6, allow_inf_nan=False)]
+
+
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -28,6 +32,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=200)
     display_name: str = Field(min_length=1, max_length=120)
+    code: str = Field(default="", max_length=40)  # the house code, where one is asked for
 
 
 class UserOut(ORMModel):
@@ -50,6 +55,13 @@ class TokenResponse(BaseModel):
 
 # --- Campaign ---------------------------------------------------------------
 
+class TableInfo(BaseModel):
+    """What people who walk in read about a table."""
+    blurb: str = Field(default="", max_length=400)
+    when: str = Field(default="", max_length=60)   # "19:30", "Now"
+    level: str = Field(default="", max_length=60)  # "Beginners welcome"
+
+
 class CampaignCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
@@ -60,6 +72,8 @@ class CampaignUpdate(BaseModel):
     description: str | None = None
     active_map_id: uuid.UUID | None = None
     active_image_id: uuid.UUID | None = None
+    table_open: bool | None = None
+    table_info: TableInfo | None = None
 
 
 class CampaignOut(ORMModel):
@@ -69,6 +83,8 @@ class CampaignOut(ORMModel):
     active_map_id: uuid.UUID | None
     active_image_id: uuid.UUID | None
     archived_at: datetime | None
+    table_open: bool = False
+    table_info: TableInfo = TableInfo()
     created_at: datetime
 
 
@@ -110,7 +126,7 @@ class TokenDM(ORMModel):
     label: str
     x: float
     y: float
-    size: int
+    size: float
     rotation: float
     color: str
     border_color: str | None
@@ -130,7 +146,7 @@ class TokenPublic(ORMModel):
     label: str
     x: float
     y: float
-    size: int
+    size: float
     rotation: float
     color: str
     border_color: str | None
@@ -158,9 +174,9 @@ class MapDM(ORMModel):
     width: int
     height: int
     grid_type: str
-    grid_size: int
-    grid_offset_x: int
-    grid_offset_y: int
+    grid_size: float
+    grid_offset_x: float
+    grid_offset_y: float
     grid_color: str
     unit_per_cell: float
     fog: dict            # full fog shapes — DM only
@@ -175,9 +191,9 @@ class MapPublic(ORMModel):
     width: int
     height: int
     grid_type: str
-    grid_size: int
-    grid_offset_x: int
-    grid_offset_y: int
+    grid_size: float
+    grid_offset_x: float
+    grid_offset_y: float
     grid_color: str
     unit_per_cell: float
     fog: dict  # NOTE: the player serializer passes only the "revealed" set, not hidden hints
@@ -187,12 +203,12 @@ class MapPublic(ORMModel):
 
 class MapUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=200)
-    grid_type: str | None = None
-    grid_size: int | None = Field(default=None, ge=0)
-    grid_offset_x: int | None = None
-    grid_offset_y: int | None = None
-    grid_color: str | None = None
-    unit_per_cell: float | None = None
+    grid_type: str | None = Field(default=None, pattern="^(square|none)$")
+    grid_size: float | None = Field(default=None, ge=4, le=4000, allow_inf_nan=False)
+    grid_offset_x: float | None = Field(default=None, ge=-4000, le=4000, allow_inf_nan=False)
+    grid_offset_y: float | None = Field(default=None, ge=-4000, le=4000, allow_inf_nan=False)
+    grid_color: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
+    unit_per_cell: float | None = Field(default=None, gt=0, le=100000, allow_inf_nan=False)
     sort_order: int | None = None
 
 
@@ -207,9 +223,9 @@ class TokenCreate(BaseModel):
     creature_id: uuid.UUID | None = None
     owner_seat_id: uuid.UUID | None = None
     label: str = ""
-    x: float = 0.0
-    y: float = 0.0
-    size: int = 1
+    x: Coord = 0.0
+    y: Coord = 0.0
+    size: float = Field(default=1, ge=0.25, le=20, allow_inf_nan=False)
     rotation: float = 0.0
     color: str = "#888888"
     border_color: str | None = None
@@ -223,9 +239,9 @@ class TokenCreate(BaseModel):
 
 class TokenUpdate(BaseModel):
     label: str | None = None
-    x: float | None = None
-    y: float | None = None
-    size: int | None = None
+    x: Coord | None = None
+    y: Coord | None = None
+    size: float | None = Field(default=None, ge=0.25, le=20, allow_inf_nan=False)
     rotation: float | None = None
     color: str | None = None
     border_color: str | None = None
@@ -522,7 +538,6 @@ class ShareLinkCreate(BaseModel):
     label: str = ""
     kind: str = "shared"  # shared | seat
     seat_id: uuid.UUID | None = None
-    password: str | None = None
     expires_at: datetime | None = None
 
 
@@ -535,3 +550,67 @@ class ShareLinkOut(ORMModel):
     revoked: bool
     expires_at: datetime | None
     created_at: datetime
+
+
+# --- Screens (a TV as the table) ----------------------------------------------
+
+class ScreenSettings(BaseModel):
+    """The glass, and what goes on it besides the map."""
+    diagonal_in: float | None = Field(default=None, ge=5, le=400, allow_inf_nan=False)
+    fine: float = Field(default=1.0, ge=0.5, le=2, allow_inf_nan=False)  # correction after measuring with a ruler
+    rotate: int = Field(default=0, multiple_of=90, ge=0, le=270)
+    tokens: str = Field(default="all", pattern="^(all|no_party|none)$")  # real miniatures stand there
+    grid: bool = True
+    turns: bool = True
+    dice: bool = True
+    qr: bool = True
+
+
+class ScreenView(BaseModel):
+    mode: str = Field(default="fit", pattern="^(fit|inch)$")
+    x: Coord | None = None
+    y: Coord | None = None
+    blank: bool = False
+    calibrate: bool = False
+
+
+class ScreenConnect(BaseModel):
+    code: str = Field(default="", max_length=12)  # empty: this computer's own second screen
+    name: str = Field(default="", max_length=80)
+
+
+class ScreenUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=80)
+    settings: ScreenSettings | None = None
+    view: ScreenView | None = None
+
+
+class ScreenOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    settings: ScreenSettings
+    view: ScreenView
+    online: bool
+    rect: dict | None = None  # the part of the map it shows now
+
+
+# --- The house ------------------------------------------------------------------
+
+class HouseUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=80)
+    registration: str | None = Field(default=None, pattern="^(open|code|closed)$")
+    board: bool | None = None
+
+
+class PasswordChange(BaseModel):
+    current: str = Field(max_length=200)
+    new: str = Field(min_length=8, max_length=200)
+
+
+class HouseUserCreate(BaseModel):
+    email: EmailStr
+    display_name: str = Field(min_length=1, max_length=120)
+
+
+class LibraryPublish(BaseModel):
+    campaign_id: uuid.UUID

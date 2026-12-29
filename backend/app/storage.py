@@ -9,6 +9,7 @@ endpoint (see routers/uploads.py). DB columns store the servable URL path.
 from __future__ import annotations
 
 import os
+import shutil
 import uuid
 
 from fastapi import HTTPException, UploadFile, status
@@ -65,6 +66,12 @@ def save_protected(file: UploadFile, campaign_id: uuid.UUID) -> str:
     """Save a DM-only image; returns '/media-protected/<cid>/<file>'."""
     name = _save(file, os.path.join(_protected_root(), str(campaign_id)))
     return f"/media-protected/{campaign_id}/{name}"
+
+
+def delete_campaign_media(campaign_id: uuid.UUID) -> None:
+    """A deleted campaign takes its pictures with it."""
+    for root in (_public_root(), _protected_root()):
+        shutil.rmtree(os.path.join(root, str(campaign_id)), ignore_errors=True)
 
 
 # --- Raw-bytes helpers (used by bundle import) ------------------------------

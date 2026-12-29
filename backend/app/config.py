@@ -1,4 +1,6 @@
 """Application settings, loaded from environment variables."""
+import os
+import secrets
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -20,17 +22,44 @@ class Settings(BaseSettings):
     # it, so set it in .env (e.g. HOST_LAN_IP=192.168.1.20). Comma-separated is fine.
     host_lan_ip: str = ""
 
-    # Registration policy: "open" | "invite" | "closed"
-    allow_registration: str = "open"
+    # Who can create a DM account until the house page says otherwise:
+    # "open" | "invite" (with the house code) | "closed"
+    allow_registration: str = "invite"
+
+    # Adventures anybody here can start with one click (the ones that come with GameTable).
+    library_dir: str = "/content/adventures"
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
+def _own_secret(s: Settings) -> str:
+    """With the example secret, which anybody can read on GitHub, a stranger could sign in
+    as any DM. So this server makes its own and keeps it beside the media."""
+    path = os.path.join(s.media_dir, ".secret")
+    try:
+        with open(path) as fh:
+            if len(kept := fh.read().strip()) >= 32:
+                return kept
+    except OSError:
+        pass
+    new = secrets.token_hex(32)
+    try:
+        os.makedirs(s.media_dir, exist_ok=True)
+        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
+            fh.write(new)
+    except OSError:
+        pass  # it still works; people sign in again after a restart
+    return new
+
+
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    s = Settings()
+    if not s.jwt_secret or s.jwt_secret.startswith("change-me"):
+        s.jwt_secret = _own_secret(s)
+    return s
 
 
 settings = get_settings()

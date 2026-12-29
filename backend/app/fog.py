@@ -9,6 +9,8 @@ player payload is just ``revealed``, with nothing for the client to work out.
 """
 from __future__ import annotations
 
+import math
+
 MIN_SIZE = 1.0  # drop slivers thinner than a pixel
 MAX_SHAPES = 2000  # keep a runaway client from growing fog without bound
 
@@ -20,6 +22,8 @@ def clean_rect(shape: dict | None) -> dict | None:
     try:
         x, y, w, h = (float(shape[k]) for k in ("x", "y", "w", "h"))
     except (KeyError, TypeError, ValueError):
+        return None
+    if not all(math.isfinite(v) for v in (x, y, w, h)):
         return None
     if w < 0:
         x, w = x + w, -w

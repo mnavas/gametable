@@ -2,10 +2,16 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import uuid
 from types import SimpleNamespace
 
 import pytest
+
+# Pictures and secrets go to a folder of their own, never to a real install's.
+os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="gametable-test-")
+os.environ["ALLOW_REGISTRATION"] = "open"
+os.environ["LIBRARY_DIR"] = os.path.join(os.path.dirname(__file__), "..", "..", "content", "adventures")
 
 needs_db = pytest.mark.skipif(not os.environ.get("GAMETABLE_TEST_DB"), reason="needs a migrated PostgreSQL")
 

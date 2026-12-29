@@ -229,7 +229,7 @@ def export_campaign(db: "Session", campaign: "Campaign") -> bytes:
             "version": BUNDLE_VERSION,
             "generator": "GameTable",
             "exported_at": datetime.now(timezone.utc).isoformat(),
-            "campaign": {"name": campaign.name, "description": campaign.description},
+            "campaign": {"name": campaign.name, "description": campaign.description, "table_info": campaign.table_info or {}},
             "seats": seats_j,
             "creatures": creatures_j,
             "maps": maps_j,
@@ -282,6 +282,12 @@ def _int_or_none(v) -> int | None:
         return None
 
 
+def _table_info(v) -> dict:
+    """What walk-ins read about the table; importing never opens it to them."""
+    v = v if isinstance(v, dict) else {}
+    return {k: str(v[k])[:n] for k, n in (("blurb", 400), ("when", 60), ("level", 60)) if v.get(k)}
+
+
 def import_bundle(db: "Session", user: "User", data: bytes, name_override: str | None = None) -> "Campaign":
     """Create a brand-new campaign owned by `user` from a bundle .zip."""
     from . import storage
@@ -321,7 +327,8 @@ def import_bundle(db: "Session", user: "User", data: bytes, name_override: str |
         raise BundleError("Bundle has too many objects")
 
     name = (name_override or camp_j.get("name") or "Imported campaign").strip()[:200]
-    campaign = Campaign(owner_id=user.id, name=name, description=str(camp_j.get("description", ""))[:10000])
+    campaign = Campaign(owner_id=user.id, name=name, description=str(camp_j.get("description", ""))[:10000],
+                        table_info=_table_info(camp_j.get("table_info")))
     db.add(campaign)
     db.flush()  # need campaign.id for media buckets
 
@@ -390,9 +397,9 @@ def import_bundle(db: "Session", user: "User", data: bytes, name_override: str |
             width=int(mj.get("width", 0) or 0),
             height=int(mj.get("height", 0) or 0),
             grid_type=str(grid.get("type", "square"))[:20],
-            grid_size=int(grid.get("size", 70) or 70),
-            grid_offset_x=int(grid.get("offset_x", 0) or 0),
-            grid_offset_y=int(grid.get("offset_y", 0) or 0),
+            grid_size=float(grid.get("size", 70) or 70),
+            grid_offset_x=float(grid.get("offset_x", 0) or 0),
+            grid_offset_y=float(grid.get("offset_y", 0) or 0),
             grid_color=str(grid.get("color", "#000000"))[:32],
             unit_per_cell=float(grid.get("unit_per_cell", 5.0) or 5.0),
             fog=mj.get("fog") or {"revealed": [], "hidden": []},
@@ -412,7 +419,7 @@ def import_bundle(db: "Session", user: "User", data: bytes, name_override: str |
                 label=str(tj.get("label", ""))[:120],
                 x=float(tj.get("x", 0) or 0),
                 y=float(tj.get("y", 0) or 0),
-                size=int(tj.get("size", 1) or 1),
+                size=float(tj.get("size", 1) or 1),
                 rotation=float(tj.get("rotation", 0) or 0),
                 color=str(tj.get("color", "#888888"))[:32],
                 border_color=(str(tj["border_color"])[:32] if tj.get("border_color") else None),

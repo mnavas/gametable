@@ -5,7 +5,9 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
@@ -20,9 +22,12 @@ from .routers import (
     campaigns,
     creatures,
     gallery,
+    house,
+    library,
     maps,
     notes,
     player,
+    screens,
     seats,
     tokens,
     uploads,
@@ -41,7 +46,14 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="GameTable API", version="0.4.1", lifespan=lifespan)
+app = FastAPI(title="GameTable API", version="0.5.0", lifespan=lifespan)
+
+@app.exception_handler(RequestValidationError)
+async def invalid(_, exc: RequestValidationError):
+    # Without echoing what was sent: it can hold a password, or a NaN that JSON can't carry.
+    return JSONResponse({"detail": [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]},
+                        status_code=422)
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -67,6 +79,9 @@ app.include_router(gallery.router)
 app.include_router(seats.router)
 app.include_router(player.router)
 app.include_router(uploads.router)
+app.include_router(screens.router)
+app.include_router(house.router)
+app.include_router(library.router)
 app.include_router(ws.router)
 
 # Public assets only. DM-only images are served through uploads.py with an
