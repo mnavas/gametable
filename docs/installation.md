@@ -46,7 +46,7 @@ Copy `.env.example` to `.env` and adjust:
 |---|---|---|
 | `JWT_SECRET` | Signs DM login tokens | **Change this** to a long random string before real use |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Database credentials | Defaults are fine for a private box; change for a VPS |
-| `DB_PORT` | Host port for Postgres | Default `5433` |
+| `DB_PORT` | Port for Postgres, only on this computer | Default `5433` |
 | `API_PORT` | Host port for the API | Default `8001` |
 | `WEB_PORT` | Host port for the web app | Default `3000` |
 | `NEXT_PUBLIC_API_URL` | Where the browser reaches the API | Must be an address your **players'** browsers can reach (see below) |

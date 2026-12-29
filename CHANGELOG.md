@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — 2026-12-29 · Security
+
+**Update now**: `./gametable update`, or `git pull && docker compose up -d --build`. Your campaigns stay.
+
+- **The database answered to the whole network, with the password printed in `.env.example`.** Anyone on
+  the same Wi-Fi could read and change every campaign and account. Now it opens only on this computer.
+
 ## 0.4.0 — 2026-12-25 · Fights
 
 Turn order, health and conditions, pings, and dice you can roll straight off a card.
