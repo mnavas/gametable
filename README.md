@@ -26,10 +26,37 @@ editor, player view) are built and tested; schema managed by Alembic.
 FastAPI + PostgreSQL + Next.js, in Docker (mirrors QuizBuilder). Realtime over
 native FastAPI WebSockets; hidden-vs-public content enforced in the API serializer.
 
+## Install
+
+**Windows 10 or 11**
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once.
+2. [Download the ZIP](https://github.com/mnavas/gametable/archive/refs/heads/main.zip), right-click it, choose **Extract All**, and put the folder where it can stay.
+3. Double-click **install.bat**. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+
+**Mac**
+
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once. Then in Terminal:
+
+```bash
+curl -fsSL https://github.com/mnavas/gametable/archive/main.tar.gz | tar xz && cd gametable-main && ./gametable install
+```
+
+**Linux**
+
+```bash
+git clone https://github.com/mnavas/gametable.git
+cd gametable
+./gametable install
+```
+
+Python and Git are optional: without them the installer downloads what it needs. Afterwards, in this folder: `./gametable start`,
+`stop`, `status`, `logs` and `update` (Windows: without the `./`).
+
 ## Getting started (dev)
 
 ```bash
-cp .env.example .env          # then edit JWT_SECRET
+cp .env.example .env          # Windows: copy .env.example .env   (then edit JWT_SECRET)
 docker compose up --build     # db :5433, api :8001, web :3000
 ```
 

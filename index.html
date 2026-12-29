@@ -410,19 +410,42 @@
   <div class="section-inner">
     <div class="section-label">Self-host</div>
     <h2 class="section-title">Up and running in minutes</h2>
-    <p class="section-sub">Docker and a machine to run it on — that's all. One command brings up the database, API, and web app.</p>
+    <p class="section-sub">A computer at home is enough. Pick yours.</p>
 
-    <div class="code-block">
-      <pre><span class="cm"># Clone, configure, and launch</span>
-git clone https://github.com/mnavas/gametable.git
+    <!-- install steps per system -->
+    <style>
+.os-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:1.1rem;margin-top:2.2rem;text-align:left}
+.os-card{min-width:0;background:#fff;color:#1f2430;border:1px solid #e3e3ea;border-radius:14px;padding:1.35rem 1.4rem;font-size:.92rem;line-height:1.55}
+.os-card h3{font-size:1.1rem;font-weight:700;margin:0 0 .8rem;color:#1f2430}
+.os-card ol{margin:0;padding-left:1.25rem;list-style:decimal}.os-card li{margin:0 0 .65rem;padding-left:.15rem;color:#1f2430}
+.os-card a:not(.os-dl){color:#4F46E5;text-decoration:underline}
+.os-grid a.os-dl{display:inline-block;background:#4F46E5;color:#fff;font-weight:700;padding:.55rem 1rem;border-radius:9px;text-decoration:none}
+.os-grid a.os-dl:hover{filter:brightness(1.08)}
+.os-cmd{display:block;position:relative;margin:.55rem 0 0;background:#0D1117;border-radius:9px;padding:.75rem .85rem 2.7rem}
+.os-cmd code{display:block;background:none;border:0;padding:0;color:#E6EDF3;font:.78rem/1.6 'JetBrains Mono','Geist Mono',ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.os-cmd button{position:absolute;right:.5rem;bottom:.5rem;min-height:32px;background:#30363D;color:#fff;border:0;border-radius:7px;padding:.3rem .8rem;font:600 .78rem system-ui,sans-serif;cursor:pointer}
+.os-cmd button:hover{background:#484F58}
+.os-note{margin-top:1.1rem;font-size:.9rem;line-height:1.6;color:inherit;max-width:78ch}
+</style>
+    <div class="os-grid">
+      <div class="os-card"><h3>Windows</h3><ol>
+        <li>Install <a href='https://www.docker.com/products/docker-desktop/'>Docker Desktop</a> and open it once.</li>
+        <li><a class='os-dl' href='https://github.com/mnavas/gametable/archive/refs/heads/main.zip'>Download for Windows</a></li>
+        <li>Right-click the file, choose <b>Extract All</b>, and put the folder where it can stay.</li>
+        <li>In the folder, double-click <b>install.bat</b>. If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>.</li>
+      </ol></div>
+      <div class="os-card"><h3>Mac</h3><ol>
+        <li>Install <a href='https://www.docker.com/products/docker-desktop/'>Docker Desktop</a> and open it once.</li>
+        <li>Open <b>Terminal</b> (press ⌘ Space and type its name), paste this and press Return:<span class='os-cmd'><code>curl -fsSL https://github.com/mnavas/gametable/archive/main.tar.gz | tar xz &amp;&amp; cd gametable-main &amp;&amp; ./gametable install</code><button type='button' data-copied='Copied'>Copy</button></span></li>
+      </ol></div>
+      <div class="os-card"><h3>Linux</h3><ol>
+        <li>In a terminal (it offers to install Docker):<span class='os-cmd'><code>git clone https://github.com/mnavas/gametable.git
 cd gametable
-cp .env.example .env            <span class="cm"># then set JWT_SECRET to a long random string</span>
-docker compose up --build
-
-<span class="cm"># Then open the web app and register the first DM account</span>
-<span class="cm">#   web  → http://localhost:3000   (the first account becomes the server admin)</span>
-<span class="cm">#   api  → http://localhost:8001/docs</span></pre>
+./gametable install</code><button type='button' data-copied='Copied'>Copy</button></span></li>
+      </ol></div>
     </div>
+    <p class="os-note">Runs on any computer that runs Docker Desktop, on Windows 10 or 11 and on Intel and Apple Silicon Macs; 8 GB of memory is comfortable. The first time downloads a few GB. After that, in the same folder: <code>gametable start</code>, <code>stop</code> and <code>update</code> (Mac and Linux: <code>./gametable start</code>). It opens at <b>http://localhost:3000</b>; the first account becomes the administrator.</p>
+    <script>document.querySelectorAll('.os-cmd button').forEach(b=>b.addEventListener('click',()=>navigator.clipboard.writeText(b.previousElementSibling.textContent).then(()=>{const t=b.textContent;b.textContent=b.dataset.copied;setTimeout(()=>b.textContent=t,1600)})))</script>
 
     <p style="margin-top:2rem;color:var(--gray-600);font-size:0.875rem;">
       Full setup, ports, environment variables, and production notes are in the
