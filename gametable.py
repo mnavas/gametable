@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """GameTable CLI — install, start, stop, update, and manage your server."""
 
+import getpass
 import os
 import platform
 import re
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
+import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -67,6 +71,18 @@ def run(cmd, check=True):
 def run_ok(cmd):
     r = subprocess.run(cmd, shell=True, capture_output=True, cwd=HERE)
     return r.returncode == 0
+
+def ask_password(prompt):
+    while True:
+        pw = getpass.getpass(f"  {prompt}: ")
+        if len(pw) < 8:
+            warn("  Password must be at least 8 characters.")
+            continue
+        pw2 = getpass.getpass(f"  Confirm: ")
+        if pw != pw2:
+            warn("  Passwords do not match, try again.")
+            continue
+        return pw
 
 def ask_yes(prompt, default=True):
     suffix = "[Y/n]" if default else "[y/N]"
@@ -135,6 +151,22 @@ def ensure_git():
     else:
         print(f"  Install Git from: {cyan('https://git-scm.com/downloads')}")
     sys.exit(1)
+
+def _get_latest():
+    """Bring this folder up to date: with git if it was cloned, else by download."""
+    if (HERE / ".git").exists():
+        ensure_git()
+        run("git pull origin main")
+        return
+    info("Downloading the latest version…")
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "latest.tar.gz"
+        subprocess.run(["curl", "-fsSL", "-o", str(file),
+                        "https://github.com/mnavas/gametable/archive/refs/heads/main.tar.gz"], check=True)
+        with tarfile.open(file) as t:
+            t.extractall(tmp)
+        new = next(p for p in Path(tmp).iterdir() if p.is_dir())
+        shutil.copytree(new, HERE, dirs_exist_ok=True)   # your settings and data are not in it
 
 # ── Network ───────────────────────────────────────────────────────────────────
 
@@ -252,13 +284,12 @@ def cmd_install():
     db = pick_port("the database", 5433, taken=(web, api))
     text = _read(HERE / ".env.example")
     for key, value in {
-        "JWT_SECRET": secrets.token_hex(32), "WEB_PORT": web, "API_PORT": api, "DB_PORT": db,
-        "CORS_ORIGINS": f"http://localhost:{web}", "NEXT_PUBLIC_API_URL": f"http://localhost:{api}",
+        "JWT_SECRET": secrets.token_hex(32), "POSTGRES_PASSWORD": secrets.token_hex(16), "WEB_PORT": web, "API_PORT": api, "DB_PORT": db,
         "HOST_LAN_IP": (get_local_ips() or [""])[0],
     }.items():
         text = _set(text, key, value)
     _write(env_file, text)
-    ok("Saved in .env, with a new secret key. Keep that file private.")
+    ok("Saved in .env, with new secret keys. Keep that file private.")
 
     step(3, "Building and starting GameTable…")
     print(f"  {dim('The first time downloads what it needs: a few minutes.')}")
@@ -304,13 +335,167 @@ def cmd_status():
     run("docker compose ps")
 
 
+BACKUPS = HERE / "backups"
+
+
+def _compose(*args, **kw):
+    """docker compose without a shell, so data can go in and out untouched."""
+    if "input" not in kw:
+        kw.setdefault("stdin", subprocess.DEVNULL)      # else Docker swallows what the person types next
+    return subprocess.run(["docker", "compose", *args], cwd=HERE, **kw)
+
+
+def _need_running():
+    if _compose("exec", "-T", "db", "pg_isready", *_db(),
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        err("The server isn't running.")
+        print("  Run " + bold(f"{_cmd()} start") + " first.")
+        sys.exit(1)
+
+
+def _db():
+    return ["-U", _env_value("POSTGRES_USER") or "gametable", "-d", _env_value("POSTGRES_DB") or "gametable"]
+
+
+def _complete(sql) -> bool:
+    with open(sql, "rb") as f:
+        f.seek(max(0, sql.stat().st_size - 2000))
+        return b"PostgreSQL database dump complete" in f.read()
+
+
+def make_backup(label="") -> Path:
+    """Everything in one file: accounts, campaigns, maps, characters, cards and pictures."""
+    BACKUPS.mkdir(exist_ok=True)
+    out = BACKUPS / f"gametable-{time.strftime('%Y-%m-%d-%H%M%S')}{label}.tar.gz"
+    part = out.with_suffix(".part")
+    sql, media = BACKUPS / "db.sql.part", BACKUPS / "media.tar.part"
+    try:
+        with open(sql, "wb") as f:
+            _compose("exec", "-T", "db", "pg_dump", *_db(), "--no-owner", stdout=f, check=True)
+        with open(media, "wb") as f:
+            _compose("exec", "-T", "api", "tar", "-C", "/media", "-cf", "-", ".", stdout=f, check=True)
+        if not _complete(sql):
+            raise RuntimeError("the database copy is incomplete")
+        with tarfile.open(part, "w:gz") as t:
+            t.add(sql, "db.sql")
+            t.add(media, "media.tar")
+        part.replace(out)
+    except (subprocess.CalledProcessError, RuntimeError) as e:
+        err(f"The backup failed: {e}")
+        sys.exit(1)
+    finally:
+        for p in (sql, media, part):
+            p.unlink(missing_ok=True)
+    if os.name != "nt":
+        out.chmod(0o600)
+    return out
+
+
+def _counts() -> str:
+    q = ("select (select count(*) from campaigns) || ' campaigns, ' || (select count(*) from maps) || ' maps'")
+    r = _compose("exec", "-T", "db", "psql", *_db(), "-Atc", q, capture_output=True, text=True)
+    return r.stdout.strip() or "?"
+
+
+def cmd_backup():
+    _check_installed()
+    _need_running()
+    info("Saving a copy of everything…")
+    out = make_backup()
+    ok(f"Backup saved ({_counts()}, {out.stat().st_size / 1e6:.1f} MB):")
+    print(f"  {bold(str(out))}")
+    print("  " + dim("Keep a copy on another disk."))
+
+
+def cmd_restore():
+    _check_installed()
+    files = sorted(BACKUPS.glob("gametable-*.tar.gz")) if BACKUPS.exists() else []
+    if len(sys.argv) < 3:
+        print(f"  Which one?  {bold(_cmd() + ' restore <file>')}\n")
+        for f in files:
+            print(f"    {f.relative_to(HERE)}")
+        sys.exit(1)
+    file = Path(sys.argv[2])
+    if not file.exists():
+        file = BACKUPS / Path(sys.argv[2]).name
+    BACKUPS.mkdir(exist_ok=True)
+    sql, media = BACKUPS / "restore.sql.part", BACKUPS / "restore.tar.part"
+    try:
+        try:
+            with tarfile.open(file) as t:
+                for name, part in (("db.sql", sql), ("media.tar", media)):
+                    with open(part, "wb") as f:
+                        shutil.copyfileobj(t.extractfile(name), f)
+            with tarfile.open(media) as t:
+                t.getmembers()
+            if not _complete(sql):
+                raise ValueError
+        except (OSError, KeyError, ValueError, EOFError, AttributeError, tarfile.TarError):
+            err("That isn't a complete GameTable backup. Nothing was changed.")
+            sys.exit(1)
+        _restore(file, sql, media)
+    finally:
+        sql.unlink(missing_ok=True)
+        media.unlink(missing_ok=True)
+
+
+def _restore(file, sql, media):
+    _need_running()
+
+    print(f"  Now here: {bold(_counts())}. It will be replaced with {bold(file.name)}.")
+    if not ask_yes("Continue?", default=False):
+        print("  Nothing was changed.")
+        return
+    safety = make_backup("-before-restore")
+    ok(f"What you had is saved in {safety.relative_to(HERE)}")
+    _compose("stop", "web", "api", check=True)
+    # One transaction: it all goes in, or the database stays as it was.
+    r = _compose("exec", "-T", "db", "psql", *_db(), "-q", "-1", "-v", "ON_ERROR_STOP=1",
+                 input=b"SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;\n" + sql.read_bytes(),
+                 stdout=subprocess.DEVNULL)
+    if r.returncode:
+        err("The backup could not be put back. The database is as it was.")
+        compose_up()
+        sys.exit(1)
+    with open(media, "rb") as f:
+        m = _compose("run", "--rm", "-T", "--no-deps", "api", "sh", "-c",
+                     "find /media -mindepth 1 -delete && tar -C /media -xf -", stdin=f)
+    compose_up()
+    if m.returncode:
+        err(f"The campaigns are back, but not the pictures. Try again, or go back with {safety.name}.")
+        sys.exit(1)
+    ok(bold(f"Restored: {_counts()}."))
+    print("  Sign in with the email and password that were in use when the backup was made.")
+    _print_urls()
+
+
+def cmd_password():
+    _check_installed()
+    _need_running()
+    email = input("  Email of the account: ").strip()
+    password = ask_password("New password (min 8 chars)")
+    r = _compose("exec", "-T", "api", "python", "-m", "app.reset_password", input=f"{email}\n{password}\n".encode())
+    sys.exit(r.returncode)
+
+
 def cmd_update():
     print(f"\n{bold('GameTable — Update')}\n")
 
     step(1, "Pulling latest version…")
     _get_latest()
 
-    step(2, "Rebuilding…")
+    # From here on, the version just downloaded does the work.
+    sys.exit(subprocess.run([sys.executable, str(HERE / "gametable.py"), "_finish-update"], cwd=HERE).returncode)
+
+
+def cmd_finish_update():
+    if not _compose("exec", "-T", "db", "pg_isready", *_db(), stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL).returncode:
+        ok(f"Backup saved first: {make_backup('-before-update').relative_to(HERE)}")
+    else:
+        warn("The server is stopped, so no backup was made before updating.")
+
+    step(2, "Rebuilding images…")
     run("docker compose build")
 
     step(3, "Restarting…")
@@ -346,7 +531,10 @@ def cmd_help():
   {green('restart')}    Restart the server
   {green('logs')}       View live logs  (Ctrl+C to exit)
   {green('status')}     Show container status
-  {green('update')}     Pull the latest version and restart
+  {green('update')}     Pull the latest version and restart (makes a backup first)
+  {green('backup')}     Save everything (accounts, campaigns, maps, pictures) in one file
+  {green('restore')}    Put a backup back
+  {green('password')}   Set a new password for an account that is locked out
   {green('hostname')}   List all URLs where GameTable is reachable on the network
   {green('help')}       Show this message
 """)
@@ -374,6 +562,10 @@ COMMANDS = {
     "logs":     cmd_logs,
     "status":   cmd_status,
     "update":   cmd_update,
+    "backup":   cmd_backup,
+    "restore":  cmd_restore,
+    "password": cmd_password,
+    "_finish-update": cmd_finish_update,
     "hostname": cmd_hostname,
     "help":     cmd_help,
     "-h":       cmd_help,

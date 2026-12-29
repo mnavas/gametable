@@ -5,6 +5,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { WSStatus } from "../lib/useWS";
+import { tr } from "../lib/i18n";
 
 // ---------------------------------------------------------------- toasts ---
 
@@ -74,7 +75,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
                 {t.action.label}
               </button>
             )}
-            <button className="icon-btn" style={{ width: 24, height: 24, fontSize: 12 }} onClick={() => dismiss(t.id)} aria-label="Dismiss">
+            <button className="icon-btn" style={{ width: 24, height: 24, fontSize: 12 }} onClick={() => dismiss(t.id)} aria-label={tr("Dismiss")}>
               ✕
             </button>
           </div>
@@ -87,9 +88,9 @@ export function UIProvider({ children }: { children: ReactNode }) {
           </div>
           {pending.body && <div className="muted" style={{ marginTop: 8 }}>{pending.body}</div>}
           <div className="modal-foot" style={{ justifyContent: "flex-end" }}>
-            <button className="btn" onClick={() => settle(false)}>Cancel</button>
+            <button className="btn" onClick={() => settle(false)}>{tr("Cancel")}</button>
             <button autoFocus className={`btn ${pending.danger ? "btn-danger" : "btn-primary"}`} onClick={() => settle(true)}>
-              {pending.confirmLabel ?? "OK"}
+              {pending.confirmLabel ?? tr("OK")}
             </button>
           </div>
         </Modal>
@@ -108,7 +109,7 @@ export function useUI() {
 export function friendlyError(err: unknown, fallback: string): string {
   const msg = err instanceof Error ? err.message : "";
   if (!msg) return fallback;
-  if (/failed to fetch|networkerror|load failed/i.test(msg)) return "Can't reach the GameTable server — check that it's running.";
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) return tr("Can't reach the GameTable server — check that it's running.");
   return msg;
 }
 
@@ -130,7 +131,7 @@ export function Modal({
   dirty?: boolean;
 }) {
   const tryClose = useCallback(() => {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+    if (dirty && !window.confirm(tr("Discard your unsaved changes?"))) return;
     onClose();
   }, [dirty, onClose]);
 
@@ -160,8 +161,8 @@ export function ShortcutSheet({ groups, onClose }: { groups: { title: string; ke
   return (
     <Modal onClose={onClose} width={520}>
       <div className="modal-head">
-        <h2>Keyboard shortcuts</h2>
-        <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+        <h2>{tr("Keyboard shortcuts")}</h2>
+        <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}>✕</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 28px", marginTop: 12 }}>
         {groups.map((g) => (
@@ -186,16 +187,16 @@ export function ShortcutSheet({ groups, onClose }: { groups: { title: string; ke
 
 export function ConnectionDot({ status }: { status: WSStatus }) {
   const map = {
-    open: { color: "var(--ok)", text: "Live" },
-    connecting: { color: "var(--dm)", text: "Connecting…" },
-    closed: { color: "var(--danger)", text: "Reconnecting…" },
+    open: { color: "var(--ok)", text: tr("Live") },
+    connecting: { color: "var(--dm)", text: tr("Connecting…") },
+    closed: { color: "var(--danger)", text: tr("Reconnecting…") },
   } as const;
   const s = map[status] ?? map.connecting;
   return (
     <span
       className="small"
       style={{ display: "inline-flex", alignItems: "center", gap: 6, color: status === "open" ? "var(--muted)" : s.color }}
-      title={status === "open" ? "Connected — changes sync live" : "Lost the live connection — retrying automatically"}
+      title={status === "open" ? tr("Connected — changes sync live") : tr("Lost the live connection — retrying automatically")}
     >
       <span className="dot" style={{ background: s.color, boxShadow: status === "open" ? "0 0 0 3px var(--ok-soft)" : undefined }} />
       {s.text}

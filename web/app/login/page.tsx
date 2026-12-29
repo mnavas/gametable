@@ -6,6 +6,7 @@ import { useState } from "react";
 import AuthShell from "../../components/AuthShell";
 import { friendlyError } from "../../components/ui";
 import { api, setToken } from "../../lib/api";
+import { tr } from "../../lib/i18n";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,22 +24,22 @@ export default function LoginPage() {
       setToken(res.access_token);
       router.push("/campaigns");
     } catch (err) {
-      setError(friendlyError(err, "Sign-in failed."));
+      setError(friendlyError(err, tr("Sign-in failed.")));
       setBusy(false);
     }
   };
 
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to run your table.">
+    <AuthShell title={tr("Welcome back")} subtitle={tr("Sign in to run your table.")}>
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         {error && <div className="small" style={errBox}>{error}</div>}
-        <label className="field-label" htmlFor="email" style={{ marginTop: 0 }}>Email</label>
+        <label className="field-label" htmlFor="email" style={{ marginTop: 0 }}>{tr("Email")}</label>
         <input id="email" className="input input-lg" type="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <label className="field-label" htmlFor="pw">Password</label>
+        <label className="field-label" htmlFor="pw">{tr("Password")}</label>
         <input id="pw" className="input input-lg" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        <button className="btn btn-primary btn-lg" style={{ marginTop: 18 }} disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+        <button className="btn btn-primary btn-lg" style={{ marginTop: 18 }} disabled={busy}>{busy ? tr("Signing in…") : tr("Sign in")}</button>
         <p className="muted small" style={{ margin: "14px 0 0", textAlign: "center" }}>
-          New here? <Link href="/register">Create a DM account</Link>
+          {tr("New here?")}{" "}<Link href="/register">{tr("Create a DM account")}</Link>
         </p>
       </form>
     </AuthShell>

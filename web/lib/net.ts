@@ -1,6 +1,6 @@
 // Share-link addresses: turn what the DM typed into a link base, find this computer's
 // home-network address, and check that GameTable answers there.
-import { apiUrlFor, isLoopback } from "./api";
+import { isLoopback } from "./api";
 
 const STORE_KEY = "gametable_link_address";
 
@@ -84,7 +84,17 @@ export type Reach = "ok" | "no-web" | "no-api";
 export async function checkReachable(base: URL, timeoutMs = 3000): Promise<Reach> {
   const [web, api] = await Promise.all([
     answers(`${base.origin}/`, timeoutMs),
-    answers(`${apiUrlFor(base)}/health`, timeoutMs),
+    answers(`${base.origin}/api/health`, timeoutMs),
   ]);
   return !web ? "no-web" : !api ? "no-api" : "ok";
+}
+
+/**
+ * The address to put in a QR code: this page's own, unless it was opened as localhost,
+ * which means nothing on a phone. Then the one the DM saved, or the one the server knows.
+ */
+export function joinOrigin(lanAddress?: string | null): string {
+  if (!isLoopback(window.location.hostname)) return window.location.origin;
+  const base = toBase(loadSavedAddress() ?? "") ?? toBase(lanAddress ?? "");
+  return base?.origin ?? window.location.origin;
 }

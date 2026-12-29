@@ -1,0 +1,17 @@
+# For changing GameTable's own code: both servers reload when a file changes.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+services:
+  api:
+    volumes:
+      - ./backend:/app
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  web:
+    build:
+      context: ./web
+      target: deps
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+      - /app/.next
+    command: npx next dev -p 3000

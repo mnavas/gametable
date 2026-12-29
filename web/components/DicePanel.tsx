@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DiceRoll } from "../lib/types";
 import DieIcon from "./DieIcon";
 import { useUI } from "./ui";
+import { tr } from "../lib/i18n";
 
 const DICE = [4, 6, 8, 10, 12, 20, 100];
 
@@ -162,7 +163,7 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
   const doRoll = async (f: string, name?: string) => {
     const p = parseFormula(f);
     if (!p || !p.groups.length) {
-      setError(p ? "Add at least one die — click a die above." : `“${f}” isn't a dice formula. Try 1d20 + 5 or 2d6 + 1d4.`);
+      setError(p ? tr("Add at least one die — click a die above.") : tr("“{0}” isn't a dice formula. Try 1d20 + 5 or 2d6 + 1d4.", f));
       return;
     }
     setBusy(true);
@@ -170,7 +171,7 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
     try {
       await onRoll(buildFormula(p).replace(/\s+/g, ""), secret && secretHint ? "private" : "public", name);
     } catch {
-      setError(`Couldn't roll “${f}”. Try something like 1d20 + 5 or 2d6.`);
+      setError(tr("Couldn't roll “{0}”. Try something like 1d20 + 5 or 2d6.", f));
     } finally {
       setBusy(false);
     }
@@ -195,14 +196,14 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
     setLabel(name);
     setFormula(clean);
     setNaming(null);
-    toast(exists ? `Updated “${name}”` : `Saved “${name}”`);
+    toast(exists ? tr("Updated “{0}”", name) : tr("Saved “{0}”", name));
   };
 
   const removeSaved = (s: SavedRoll) => {
     const before = saved;
     persist(saved.filter((x) => x !== s));
     if (label === s.name) setLabel(null);
-    toast(`Removed “${s.name}”`, { action: { label: "Undo", run: () => persist(before) } });
+    toast(tr("Removed “{0}”", s.name), { action: { label: tr("Undo"), run: () => persist(before) } });
   };
 
   const [latest, ...older] = rolls;
@@ -218,7 +219,7 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
             const active = rollLabel === s.name;
             return (
               <div key={s.name} className="saved-roll" data-active={active || undefined}>
-                <button className="saved-roll-main" onClick={() => loadSavedRoll(s)} title={`Load “${s.name}” into the builder`}>
+                <button className="saved-roll-main" onClick={() => loadSavedRoll(s)} title={tr("Load “{0}” into the builder", s.name)}>
                   <span style={{ display: "flex", gap: 2 }}>
                     {(p?.groups ?? []).slice(0, 3).map((g, i) => (
                       <span key={i} style={{ color: dieColor(g.sides), display: "flex" }}>
@@ -229,10 +230,10 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
                   <span className="ellipsis" style={{ fontWeight: 600, flex: 1, minWidth: 0, textAlign: "left" }}>{s.name}</span>
                   <span className="faint ellipsis" style={{ fontSize: 11.5, maxWidth: "45%" }}>{s.formula}</span>
                 </button>
-                <button className="icon-btn saved-roll-go" onClick={() => doRoll(s.formula, s.name)} disabled={busy} title={`Roll ${s.name} now`} aria-label={`Roll ${s.name} now`}>
+                <button className="icon-btn saved-roll-go" onClick={() => doRoll(s.formula, s.name)} disabled={busy} title={tr("Roll {0} now", s.name)} aria-label={tr("Roll {0} now", s.name)}>
                   ▶
                 </button>
-                <button className="icon-btn saved-roll-x" onClick={() => removeSaved(s)} title={`Remove “${s.name}”`} aria-label={`Remove ${s.name}`}>
+                <button className="icon-btn saved-roll-x" onClick={() => removeSaved(s)} title={tr("Remove “{0}”", s.name)} aria-label={tr("Remove {0}", s.name)}>
                   ✕
                 </button>
               </div>
@@ -255,8 +256,8 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
                 e.preventDefault();
                 changeDie(d, -1);
               }}
-              title={`Add a d${d} — right-click or Shift-click removes one`}
-              aria-label={`Add a d${d}${n ? ` (${n} in the roll)` : ""}`}
+              title={tr("Add a d{0} — right-click or Shift-click removes one", d)}
+              aria-label={tr("Add a d{0}{1}", d, n ? tr(" ({0} in the roll)", n) : "")}
             >
               <DieIcon sides={d} size={24} filled={n > 0} />
               <span>d{d}</span>
@@ -271,7 +272,7 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", minHeight: 30 }}>
           {hasDice ? (
             parsed!.groups.map((g, i) => (
-              <button key={`${g.sides}-${g.sign}-${i}`} className="tray-chip" style={{ ["--die" as string]: dieColor(g.sides) }} onClick={() => removeGroup(i)} title={`Remove ${g.count}d${g.sides}`}>
+              <button key={`${g.sides}-${g.sign}-${i}`} className="tray-chip" style={{ ["--die" as string]: dieColor(g.sides) }} onClick={() => removeGroup(i)} title={tr("Remove {0}d{1}", g.count, g.sides)}>
                 {g.sign < 0 && <span>−</span>}
                 <DieIcon sides={g.sides} size={18} filled />
                 <span>{g.count > 1 ? `${g.count}×` : ""}d{g.sides}</span>
@@ -279,11 +280,11 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
               </button>
             ))
           ) : (
-            <span className="faint small">{parsed ? "Click dice above to build a roll." : "Not a formula yet — try 1d20 + 5."}</span>
+            <span className="faint small">{parsed ? tr("Click dice above to build a roll.") : tr("Not a formula yet — try 1d20 + 5.")}</span>
           )}
           {formula && (
-            <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto", padding: "2px 7px" }} onClick={() => { edit(""); setLabel(null); }} title="Clear the roll">
-              Clear
+            <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto", padding: "2px 7px" }} onClick={() => { edit(""); setLabel(null); }} title={tr("Clear the roll")}>
+              {tr("Clear")}
             </button>
           )}
         </div>
@@ -294,15 +295,15 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
           onKeyDown={(e) => {
             if (e.key === "Enter") doRoll(formula, rollLabel);
           }}
-          placeholder="or type it: 1d20 + 5"
-          aria-label="Dice formula"
+          placeholder={tr("or type it: 1d20 + 5")}
+          aria-label={tr("Dice formula")}
           spellCheck={false}
           style={{ fontVariantNumeric: "tabular-nums", fontWeight: formula ? 600 : 400, borderColor: parsed ? undefined : "var(--danger)" }}
         />
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span className="label" style={{ margin: 0 }}>Bonus</span>
+          <span className="label" style={{ margin: 0 }}>{tr("Bonus")}</span>
           <div className="stepper">
-            <button onClick={() => setMod(mod - 1)} disabled={!parsed} aria-label="Lower the bonus" title="Lower the bonus">−</button>
+            <button onClick={() => setMod(mod - 1)} disabled={!parsed} aria-label={tr("Lower the bonus")} title={tr("Lower the bonus")}>−</button>
             <input
               value={modDraft ?? signed(mod)}
               onFocus={(e) => {
@@ -323,13 +324,13 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
               }}
               disabled={!parsed}
               inputMode="numeric"
-              aria-label="Bonus (type a number, or use the arrows)"
+              aria-label={tr("Bonus (type a number, or use the arrows)")}
             />
-            <button onClick={() => setMod(mod + 1)} disabled={!parsed} aria-label="Raise the bonus" title="Raise the bonus">+</button>
+            <button onClick={() => setMod(mod + 1)} disabled={!parsed} aria-label={tr("Raise the bonus")} title={tr("Raise the bonus")}>+</button>
           </div>
           <span style={{ flex: 1 }} />
-          <button className="btn btn-sm" onClick={startSave} disabled={!hasDice || naming !== null} title="Save this roll with a name, like “Sword attack”">
-            ☆ Save
+          <button className="btn btn-sm" onClick={startSave} disabled={!hasDice || naming !== null} title={tr("Save this roll with a name, like “Sword attack”")}>
+            {tr("☆ Save")}
           </button>
         </div>
       </div>
@@ -349,14 +350,14 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
             value={naming}
             onChange={(e) => setNaming(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setNaming(null)}
-            placeholder="Name it — e.g. Sword attack"
-            aria-label="Name for this roll"
+            placeholder={tr("Name it — e.g. Sword attack")}
+            aria-label={tr("Name for this roll")}
             maxLength={60}
             style={{ flex: 1, width: 0 }}
             autoFocus
           />
-          <button className="btn btn-primary" disabled={!naming.trim()}>Save</button>
-          <button type="button" className="btn btn-ghost" onClick={() => setNaming(null)}>Cancel</button>
+          <button className="btn btn-primary" disabled={!naming.trim()}>{tr("Save")}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => setNaming(null)}>{tr("Cancel")}</button>
         </form>
       ) : (
         <div style={{ display: "flex", gap: 6 }}>
@@ -365,9 +366,9 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
             style={{ flex: 1, minWidth: 0, justifyContent: "center" }}
             disabled={busy || !hasDice}
             onClick={() => doRoll(formula, rollLabel)}
-            title="Roll it (Enter in the formula box)"
+            title={tr("Roll it (Enter in the formula box)")}
           >
-            <span className="ellipsis">🎲 Roll{rollLabel ? ` ${rollLabel}` : ""}</span>
+            <span className="ellipsis">{tr("🎲 Roll")}{rollLabel ? ` ${rollLabel}` : ""}</span>
           </button>
           {secretHint && (
             <button
@@ -378,7 +379,7 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
               aria-pressed={secret}
               style={{ padding: "7px 9px" }}
             >
-              {secret ? "🤫 Secret" : "🤫"}
+              {secret ? tr("🤫 Secret") : "🤫"}
             </button>
           )}
         </div>
@@ -386,7 +387,7 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
       {error && <div className="small" style={{ color: "#ffb4b4" }}>{error}</div>}
       {saved.length === 0 && naming === null && (
         <div className="faint" style={{ fontSize: 11.5, marginTop: -4 }}>
-          Tip: ☆ Save rolls you use a lot, like “Sword attack” — they stay here for next time.
+          {tr("Tip: ☆ Save rolls you use a lot, like “Sword attack” — they stay here for next time.")}
         </div>
       )}
 
@@ -395,7 +396,7 @@ export default function DicePanel({ rolls, onRoll, me, storageKey, secretHint }:
         <RollCard r={latest} big mine={!!me && latest.roller_name === me} />
       ) : (
         <div className="faint small" style={{ padding: "6px 2px" }}>
-          No rolls yet.
+          {tr("No rolls yet.")}
         </div>
       )}
       <div style={{ overflowY: "auto", minHeight: 0 }}>
@@ -445,7 +446,7 @@ function RollCard({ r, big, mine }: { r: DiceRoll; big?: boolean; mine?: boolean
           <strong style={{ color: mine ? "var(--accent-text)" : undefined }}>{r.roller_name}</strong>{" "}
           {label ? <span style={{ fontWeight: 600 }}>· {label}</span> : null}{" "}
           <span className="muted">{label ? <span className="faint">({r.formula})</span> : r.formula}</span>
-          {r.visibility === "private" && <span className="badge" style={{ marginLeft: 6 }} title="Secret roll">🤫 secret</span>}
+          {r.visibility === "private" && <span className="badge" style={{ marginLeft: 6 }} title={tr("Secret roll")}>{tr("🤫 secret")}</span>}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 8px", fontSize: 11.5, marginTop: 2 }} className="faint">
           {groups.map((g, i) => (
@@ -458,8 +459,8 @@ function RollCard({ r, big, mine }: { r: DiceRoll; big?: boolean; mine?: boolean
             </span>
           ))}
           {mod ? <span>{mod > 0 ? "+" : "−"} {Math.abs(mod)}</span> : null}
-          {nat === "crit" && <span style={{ color: "var(--ok)", fontWeight: 700 }}>natural 20!</span>}
-          {nat === "fumble" && <span style={{ color: "var(--danger)", fontWeight: 700 }}>natural 1</span>}
+          {nat === "crit" && <span style={{ color: "var(--ok)", fontWeight: 700 }}>{tr("natural 20!")}</span>}
+          {nat === "fumble" && <span style={{ color: "var(--danger)", fontWeight: 700 }}>{tr("natural 1")}</span>}
         </div>
       </div>
       <div style={{ fontSize: big ? 28 : 16, fontWeight: 800, color: totalColor, fontVariantNumeric: "tabular-nums" }}>{r.total}</div>

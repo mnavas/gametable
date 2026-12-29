@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-gametable}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gametable}
@@ -18,34 +19,45 @@ services:
 
   api:
     build: ./backend
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gametable}:${POSTGRES_PASSWORD:-gametable}@db:5432/${POSTGRES_DB:-gametable}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
       MEDIA_DIR: /media
+      LIBRARY_DIR: /content/adventures
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
-      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-open}
+      # Who may create a DM account until the administrator chooses on the House page
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-invite}
       HOST_LAN_IP: ${HOST_LAN_IP:-}
     volumes:
       - media-data:/media
-      - ./backend:/app
+      - ./content:/content:ro
     ports:
-      - "${API_PORT:-8001}:8000"
+      # Only this computer. Everybody else goes through the web address, which passes
+      # /api on. API_BIND=0.0.0.0 in .env opens it to the network.
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-8001}:8000"
     depends_on:
       db:
         condition: service_healthy
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
 
   web:
     build: ./web
+    restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8001}
       # Only used for the startup message's "On your network" link
       HOST_LAN_IP: ${HOST_LAN_IP:-}
       PUBLIC_PORT: ${WEB_PORT:-3000}
     ports:
       - "${WEB_PORT:-3000}:3000"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   postgres-data:

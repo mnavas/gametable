@@ -11,6 +11,7 @@ import { ConnectionDot, Logo, Modal, friendlyError, useUI } from "../../../compo
 import { ApiError, api, mediaUrl } from "../../../lib/api";
 import type { Card, CardEvent, CombatPublic, Creature, DiceRoll, GalleryImage, GameMap, Note, Seat, SeatClaim, Token, Viewer } from "../../../lib/types";
 import { playerSocketUrl, useWS, type WSMessage } from "../../../lib/useWS";
+import { tr } from "../../../lib/i18n";
 
 const TableCanvas = dynamic(() => import("../../../components/TableCanvas"), { ssr: false });
 
@@ -128,11 +129,11 @@ export default function PlayerPage() {
           setCombat(next);
           const me = claimRef.current?.seat_id;
           const cur = next?.entries.find((e) => e.id === next.current_id);
-          if (next && !prev) toast("⚔ A fight breaks out! The turn order is at the top of the map.", { kind: "ok" });
-          else if (!next && prev) toast("The fight is over.");
+          if (next && !prev) toast(tr("⚔ A fight breaks out! The turn order is at the top of the map."), { kind: "ok" });
+          else if (!next && prev) toast(tr("The fight is over."));
           if (next && me && cur?.owner_seat_id === me && (prev?.current_id !== next.current_id || prev?.round !== next.round)) {
             setYourTurn((n) => n + 1);
-            if (viewRef.current !== "map") toast(`Your turn, ${cur.name}!`, { kind: "ok", action: { label: "Map", run: () => openView("map") } });
+            if (viewRef.current !== "map") toast(tr("Your turn, {0}!", cur.name), { kind: "ok", action: { label: tr("Map"), run: () => openView("map") } });
             try {
               navigator.vibrate?.([80, 60, 80]);
             } catch {
@@ -148,7 +149,7 @@ export default function PlayerPage() {
             setFocus((f) => ({ x: p.x, y: p.y, n: (f?.n ?? 0) + 1 }));
             if (viewRef.current !== "map") {
               openView("map");
-              toast("👀 The DM wants you to look at something");
+              toast(tr("👀 The DM wants you to look at something"));
             }
           }
           break;
@@ -163,7 +164,7 @@ export default function PlayerPage() {
           if (arrived.length && viewRef.current !== "cards") setUnseenCards((u) => new Set([...u, ...arrived]));
           if (line) {
             const id = ev?.card_id && next.some((c) => c.id === ev.card_id) ? ev.card_id : null;
-            toast(line, { action: { label: id ? "Show" : "Cards", run: () => { openView("cards"); if (id) setOpenCardId(id); } } });
+            toast(line, { action: { label: id ? tr("Show") : tr("Cards"), run: () => { openView("cards"); if (id) setOpenCardId(id); } } });
           }
           break;
         }
@@ -177,7 +178,7 @@ export default function PlayerPage() {
           setNotes(next);
           if (fresh.length) {
             if (viewRef.current !== "notes") setUnreadNotes(true);
-            toast(`New handout from the DM · ${fresh[0].title}`, { action: { label: "Read", run: () => openView("notes") } });
+            toast(tr("New handout from the DM · {0}", fresh[0].title), { action: { label: tr("Read"), run: () => openView("notes") } });
           }
           if (next.length === 0) setView((v) => (v === "notes" ? "map" : v));
           break;
@@ -193,16 +194,15 @@ export default function PlayerPage() {
           if (mine && !incoming.some((s) => s.id === mine.seat_id && s.claimed)) {
             storeClaim(null);
             setSeatId(null);
-            toast("The DM freed your character — pick one again when you're ready.");
+            toast(tr("The DM freed your character — pick one again when you're ready."));
           }
           break;
         }
-        case "token_upsert":
-        case "token_move":
-          setTokens((prev) => upsert(prev, msg.token as Token));
+        case "tokens": // everything you may see, every time
+          setTokens(msg.tokens as Token[]);
           break;
-        case "token_delete":
-          setTokens((prev) => prev.filter((t) => t.id !== msg.token_id));
+        case "map_update":
+          setMap((m) => (m && m.id === msg.map_id ? { ...m, ...(msg.map as Partial<GameMap>) } : m));
           break;
         case "dice_roll":
           setRolls((prev) => [msg.roll as DiceRoll, ...prev]);
@@ -215,7 +215,7 @@ export default function PlayerPage() {
             .then((s) => {
               if (msg.image_id && s.active_image) {
                 setView("image");
-                toast(`The DM is showing you · ${s.active_image.name}`);
+                toast(tr("The DM is showing you · {0}", s.active_image.name));
               } else setView((v) => (v === "image" ? "map" : v));
             })
             .catch(() => undefined);
@@ -225,14 +225,14 @@ export default function PlayerPage() {
             .then((s) => {
               if (s.active_map) {
                 setView((v) => (v === "notes" ? v : s.active_image ? v : "map"));
-                toast(`The DM opened a new map · ${s.active_map.name}`);
+                toast(tr("The DM opened a new map · {0}", s.active_map.name));
               }
             })
             .catch(() => undefined);
           break;
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [reloadState, storeClaim, toast],
   );
 
@@ -263,11 +263,11 @@ export default function PlayerPage() {
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 401 || e.status === 403)) {
         setFatal({
-          title: "This table link doesn't work",
-          body: "The DM may have replaced it with a new one. Ask them for the current link.",
+          title: tr("This table link doesn't work"),
+          body: tr("The DM may have replaced it with a new one. Ask them for the current link."),
         });
       } else {
-        setFatal({ title: "Can't reach the table", body: friendlyError(e, "Something went wrong."), retry: true });
+        setFatal({ title: tr("Can't reach the table"), body: friendlyError(e, tr("Something went wrong.")), retry: true });
       }
     }
   }, [reloadState, seatStoreKey, storeClaim, token]);
@@ -280,7 +280,7 @@ export default function PlayerPage() {
   useEffect(() => {
     if (!loaded || status !== "open") return;
     const t = setTimeout(() => {
-      send({ type: "presence", name: playerName.trim() || claim?.name || "Player" });
+      send({ type: "presence", name: playerName.trim() || claim?.name || tr("Player") });
       try {
         window.localStorage.setItem(NAME_KEY, playerName.trim());
       } catch {
@@ -311,10 +311,10 @@ export default function PlayerPage() {
     try {
       await api.playerMoveCard(token, claim?.claim_token, c.id, to, seat);
       const name = seats.find((x) => x.id === seat)?.name ?? "them";
-      toast(to === "me" ? `In your pack · ${c.title}` : to === "party" ? `On the party table · ${c.title}` : to === "dm" ? `Handed back to the DM · ${c.title}` : `Given to ${name} · ${c.title}`, { kind: "ok" });
+      toast(to === "me" ? tr("In your pack · {0}", c.title) : to === "party" ? tr("On the party table · {0}", c.title) : to === "dm" ? tr("Handed back to the DM · {0}", c.title) : tr("Given to {0} · {1}", name, c.title), { kind: "ok" });
       if (to !== "me") setOpenCardId(null);
     } catch (err) {
-      toast(friendlyError(err, "Couldn't move the card."), { kind: "error" });
+      toast(friendlyError(err, tr("Couldn't move the card.")), { kind: "error" });
     }
   }
 
@@ -327,23 +327,23 @@ export default function PlayerPage() {
       if (image instanceof File) c = await api.playerCardImage(token, claim?.claim_token, c.id, image);
       setCards((prev) => (prev.some((x) => x.id === c.id) ? prev.map((x) => (x.id === c.id ? c : x)) : [...prev, c]));
       setEditingCard(null);
-      toast(original ? `Saved · ${c.title}` : `In your pack · ${c.title}`, { kind: "ok" });
+      toast(original ? tr("Saved · {0}", c.title) : tr("In your pack · {0}", c.title), { kind: "ok" });
     } catch (err) {
-      toast(friendlyError(err, "Couldn't save the card."), { kind: "error" });
+      toast(friendlyError(err, tr("Couldn't save the card.")), { kind: "error" });
     }
   }
 
   async function deletePlayerCard(c: Card) {
-    const ok = await confirm({ title: `Delete “${c.title}”?`, body: "The card is gone for everyone.", confirmLabel: "Delete", danger: true });
+    const ok = await confirm({ title: tr("Delete “{0}”?", c.title), body: tr("The card is gone for everyone."), confirmLabel: tr("Delete"), danger: true });
     if (!ok) return;
     try {
       await api.playerDeleteCard(token, claim?.claim_token, c.id);
       setCards((prev) => prev.filter((x) => x.id !== c.id));
       setOpenCardId(null);
       setEditingCard(null);
-      toast(`Deleted · ${c.title}`);
+      toast(tr("Deleted · {0}", c.title));
     } catch (err) {
-      toast(friendlyError(err, "Couldn't delete the card."), { kind: "error" });
+      toast(friendlyError(err, tr("Couldn't delete the card.")), { kind: "error" });
     }
   }
   // On a wide screen the table panel is always beside the map: no "table" view there.
@@ -358,13 +358,13 @@ export default function PlayerPage() {
     if (seat.claimed) return;
     const name = playerName.trim();
     try {
-      const c = await api.claimSeat(token, seat.id, name || "Player");
+      const c = await api.claimSeat(token, seat.id, name || tr("Player"));
       storeClaim(c);
       setShowPicker(false);
       await reloadState();
-      toast(`You're playing ${c.name} — drag your token (green ring) to move`, { kind: "ok", ms: 5000 });
+      toast(tr("You're playing {0} — drag your token (green ring) to move", c.name), { kind: "ok", ms: 5000 });
     } catch {
-      toast(`Someone just picked ${seat.name}. Choose another character.`, { kind: "error" });
+      toast(tr("Someone just picked {0}. Choose another character.", seat.name), { kind: "error" });
       setSeats(await api.playerSeats(token).catch(() => seats));
     }
   }
@@ -375,7 +375,7 @@ export default function PlayerPage() {
     if (c) await api.releaseSeat(token, c.claim_token).catch(() => undefined);
     await reloadState().catch(() => undefined);
     setSeats(await api.playerSeats(token).catch(() => seats));
-    toast(`You left ${c?.name ?? "your character"} — someone else can pick it now`);
+    toast(tr("You left {0} — someone else can pick it now", c?.name ?? tr("your character")));
   }
 
   // Token art: fetch each creature's PUBLIC card once (hidden creatures 404 → plain disc).
@@ -408,9 +408,9 @@ export default function PlayerPage() {
       const r = await api.playerRollInitiative(token, claim?.claim_token, bonus);
       combatRef.current = r.combat;
       setCombat(r.combat);
-      toast(`🎲 Initiative ${r.total}`, { kind: "ok" });
+      toast(tr("🎲 Initiative {0}", r.total), { kind: "ok" });
     } catch (err) {
-      toast(friendlyError(err, "Couldn't roll initiative."), { kind: "error" });
+      toast(friendlyError(err, tr("Couldn't roll initiative.")), { kind: "error" });
     }
   }
 
@@ -421,7 +421,7 @@ export default function PlayerPage() {
       const u = await api.playerTokenStatus(token, claim?.claim_token, myToken.id, patch);
       setTokens((prev) => upsert(prev, u));
     } catch (err) {
-      toast(friendlyError(err, "Couldn't save that."), { kind: "error" });
+      toast(friendlyError(err, tr("Couldn't save that.")), { kind: "error" });
     }
   }
 
@@ -430,7 +430,7 @@ export default function PlayerPage() {
     try {
       setDetail(await api.playerCreature(token, t.creature_id));
     } catch {
-      toast(`The DM hasn't shared any details about ${t.label || "that"}.`);
+      toast(tr("The DM hasn't shared any details about {0}.", t.label || tr("that")));
     }
   }
 
@@ -441,14 +441,14 @@ export default function PlayerPage() {
         <Logo size={44} />
         <p className="empty-title">{fatal.title}</p>
         <span style={{ maxWidth: 420 }}>{fatal.body}</span>
-        {fatal.retry && <button className="btn btn-primary" onClick={load}>Try again</button>}
+        {fatal.retry && <button className="btn btn-primary" onClick={load}>{tr("Try again")}</button>}
       </main>
     );
   if (!loaded)
     return (
       <main className="empty" style={{ height: "100vh" }}>
         <Logo size={36} />
-        Joining the table…
+        {tr("Joining the table…")}
       </main>
     );
 
@@ -460,38 +460,38 @@ export default function PlayerPage() {
         <Logo size={24} />
         <h1 className="ellipsis" style={{ fontSize: narrow ? 14 : 16, margin: 0, maxWidth: narrow ? "none" : 280, flex: narrow ? 1 : undefined, minWidth: 0 }} title={campaignName}>{campaignName}</h1>
         <div className="tabs" style={narrow ? { order: 10, width: "100%" } : { marginLeft: 12 }}>
-          <button className={`tab ${shown === "map" ? "active" : ""}`} onClick={() => openView("map")} style={{ padding: "5px 12px" }}>🗺 Map</button>
+          <button className={`tab ${shown === "map" ? "active" : ""}`} onClick={() => openView("map")} style={{ padding: "5px 12px" }}>{tr("🗺 Map")}</button>
           <button
             className={`tab ${shown === "image" ? "active" : ""}`}
             onClick={() => openView("image")}
             disabled={!activeImage}
-            title={activeImage ? activeImage.name : "The DM isn't showing an image right now"}
+            title={activeImage ? activeImage.name : tr("The DM isn't showing an image right now")}
             style={{ padding: "5px 12px", opacity: activeImage ? 1 : 0.45 }}
           >
-            🖼 Handout{activeImage && view !== "image" && <span className="dot" style={{ background: "var(--accent)", marginLeft: 4 }} />}
+            {tr("🖼 Handout")}{activeImage && view !== "image" && <span className="dot" style={{ background: "var(--accent)", marginLeft: 4 }} />}
           </button>
           <button
             className={`tab ${shown === "notes" ? "active" : ""}`}
             onClick={() => openView("notes")}
             disabled={notes.length === 0}
-            title={notes.length ? "Notes the DM shared" : "No notes shared yet"}
+            title={notes.length ? tr("Notes the DM shared") : tr("No notes shared yet")}
             style={{ padding: "5px 12px", opacity: notes.length ? 1 : 0.45 }}
           >
-            📜 Notes {notes.length > 0 && <span className="count">{notes.length}</span>}
+            {tr("📜 Notes")}{" "}{notes.length > 0 && <span className="count">{notes.length}</span>}
             {unreadNotes && <span className="dot" style={{ background: "var(--accent)", marginLeft: 2 }} />}
           </button>
           <button
             className={`tab ${shown === "cards" ? "active" : ""}`}
             onClick={() => openView("cards")}
-            title="Items, quests, spells: your pack and the party table"
+            title={tr("Items, quests, spells: your pack and the party table")}
             style={{ padding: "5px 12px" }}
           >
-            🃏 Cards {myCards.length + tableCards.length > 0 && <span className="count">{myCards.length + tableCards.length}</span>}
+            {tr("🃏 Cards")}{" "}{myCards.length + tableCards.length > 0 && <span className="count">{myCards.length + tableCards.length}</span>}
             {unseenCards.size > 0 && view !== "cards" && <span className="dot" style={{ background: "var(--accent)", marginLeft: 2 }} />}
           </button>
           {narrow && (
-            <button className={`tab ${shown === "table" ? "active" : ""}`} onClick={() => openView("table")} style={{ padding: "5px 12px" }} title="Dice and who's at the table">
-              🎲 Dice{newRoll && <span className="dot" style={{ background: "var(--accent)", marginLeft: 4 }} />}
+            <button className={`tab ${shown === "table" ? "active" : ""}`} onClick={() => openView("table")} style={{ padding: "5px 12px" }} title={tr("Dice and who's at the table")}>
+              {tr("🎲 Dice")}{newRoll && <span className="dot" style={{ background: "var(--accent)", marginLeft: 4 }} />}
             </button>
           )}
         </div>
@@ -499,9 +499,9 @@ export default function PlayerPage() {
         <ConnectionDot status={status} />
         {seats.length > 0 &&
           (claim ? (
-            <button className="btn" onClick={() => setShowPicker(true)} title="Your character — click to change">
+            <button className="btn" onClick={() => setShowPicker(true)} title={tr("Your character — click to change")}>
               {claimedSeat?.token_image_path ? (
-                // eslint-disable-next-line @next/next/no-img-element
+                 
                 <img src={mediaUrl(claimedSeat.token_image_path) ?? ""} alt="" className="thumb" style={{ width: 22, height: 22, border: `2px solid ${claim.color}` }} />
               ) : (
                 <span className="dot" style={{ background: claim.color }} />
@@ -509,7 +509,7 @@ export default function PlayerPage() {
               {!narrow && claim.name}
             </button>
           ) : (
-            <button className="btn btn-primary" onClick={() => setShowPicker(true)}>{narrow ? "🎭 Pick" : "🎭 Pick your character"}</button>
+            <button className="btn btn-primary" onClick={() => setShowPicker(true)}>{narrow ? tr("🎭 Pick") : tr("🎭 Pick your character")}</button>
           ))}
       </header>
 
@@ -520,19 +520,19 @@ export default function PlayerPage() {
               <div style={{ maxWidth: 1040, margin: "0 auto", display: "grid", gap: 28 }}>
                 <section>
                   <div className="cards-head">
-                    <h2>🎒 {claim ? `${claim.name}'s pack` : "Your pack"} {myCards.length > 0 && <span className="count">{myCards.length}</span>}</h2>
-                    {claim && <button className="btn btn-primary" onClick={() => setEditingCard({ card: null })} title="A card for a spell, an ability, gear…">＋ New card</button>}
+                    <h2>🎒 {claim ? tr("{0}'s pack", claim.name) : tr("Your pack")} {myCards.length > 0 && <span className="count">{myCards.length}</span>}</h2>
+                    {claim && <button className="btn btn-primary" onClick={() => setEditingCard({ card: null })} title={tr("A card for a spell, an ability, gear…")}>{tr("＋ New card")}</button>}
                   </div>
                   {!claim ? (
                     <div className="cards-empty">
                       <span>🎭</span>
-                      <p>Pick your character to carry cards and make your own.</p>
-                      {seats.length > 0 && <button className="btn btn-primary" onClick={() => setShowPicker(true)}>Pick your character</button>}
+                      <p>{tr("Pick your character to carry cards and make your own.")}</p>
+                      {seats.length > 0 && <button className="btn btn-primary" onClick={() => setShowPicker(true)}>{tr("Pick your character")}</button>}
                     </div>
                   ) : myCards.length === 0 ? (
                     <div className="cards-empty">
                       <span>🎒</span>
-                      <p>Nothing in your pack yet. Take a card from the party table, or make one for your spells and gear.</p>
+                      <p>{tr("Nothing in your pack yet. Take a card from the party table, or make one for your spells and gear.")}</p>
                     </div>
                   ) : (
                     <div className="gc-grid">
@@ -544,13 +544,13 @@ export default function PlayerPage() {
                 </section>
                 <section>
                   <div className="cards-head">
-                    <h2>👥 Party table {tableCards.length > 0 && <span className="count">{tableCards.length}</span>}</h2>
-                    <span className="faint small">Everyone sees these. Take one to carry it.</span>
+                    <h2>{tr("👥 Party table")}{" "}{tableCards.length > 0 && <span className="count">{tableCards.length}</span>}</h2>
+                    <span className="faint small">{tr("Everyone sees these. Take one to carry it.")}</span>
                   </div>
                   {tableCards.length === 0 ? (
                     <div className="cards-empty">
                       <span>🕯</span>
-                      <p>Nothing on the table yet. Quests and loot the DM shares land here.</p>
+                      <p>{tr("Nothing on the table yet. Quests and loot the DM shares land here.")}</p>
                     </div>
                   ) : (
                     <div className="gc-grid">
@@ -568,14 +568,14 @@ export default function PlayerPage() {
                 {notes.map((n) => (
                   <article key={n.id} className="card" style={{ padding: "18px 22px" }}>
                     <h2 style={{ margin: "0 0 10px", fontSize: 19 }}>{n.title}</h2>
-                    <div style={{ whiteSpace: "pre-wrap", color: "#cfd0da", lineHeight: 1.65 }}>{n.body || <span className="faint">(empty)</span>}</div>
+                    <div style={{ whiteSpace: "pre-wrap", color: "#cfd0da", lineHeight: 1.65 }}>{n.body || <span className="faint">{tr("(empty)")}</span>}</div>
                   </article>
                 ))}
               </div>
             </div>
           ) : shown === "image" && activeImage ? (
             <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 20 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              { }
               <img src={mediaUrl(activeImage.image_path) ?? ""} alt={activeImage.name} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 8, boxShadow: "0 20px 50px rgba(0,0,0,.5)" }} />
               <div className="floating small" style={{ position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)", padding: "6px 12px" }}>
                 🖼 {activeImage.name}
@@ -613,59 +613,59 @@ export default function PlayerPage() {
                   }}
                 />
               )}
-              {yourTurn > 0 && <div key={yourTurn} className="your-turn">⚔ Your turn!</div>}
+              {yourTurn > 0 && <div key={yourTurn} className="your-turn">{tr("⚔ Your turn!")}</div>}
               <div className="floating small muted" style={{ position: "absolute", left: 12, bottom: 12, padding: "7px 12px", maxWidth: "70%", display: narrow ? "none" : undefined }}>
                 {myToken
                   ? narrow
-                    ? <>Drag <strong style={{ color: "var(--ok)" }}>{myToken.label}</strong> to move · tap a token for details</>
-                    : <>Drag <strong style={{ color: "var(--ok)" }}>{myToken.label}</strong> (green ring) to move · click any token for details · Alt+click to ping</>
+                    ? <>{tr("Drag")}{" "}<strong style={{ color: "var(--ok)" }}>{myToken.label}</strong>{" "}{tr("to move · tap a token for details")}</>
+                    : <>{tr("Drag")}{" "}<strong style={{ color: "var(--ok)" }}>{myToken.label}</strong>{" "}{tr("(green ring) to move · click any token for details · Alt+click to ping")}</>
                   : claim
-                    ? `${claim.name} isn't on this map yet — the DM will place you.`
+                    ? tr("{0} isn't on this map yet — the DM will place you.", claim.name)
                     : seats.length
-                      ? "Watching. Pick a character to move your own token."
-                      : "Click a token for details · drag to look around · scroll to zoom"}
+                      ? tr("Watching. Pick a character to move your own token.")
+                      : tr("Click a token for details · drag to look around · scroll to zoom")}
               </div>
             </>
           ) : (
             <div className="empty" style={{ height: "100%" }}>
               <span style={{ fontSize: 40 }}>🕯</span>
-              <p className="empty-title">Waiting for the DM</p>
-              <span>The map appears here as soon as the DM opens one.</span>
+              <p className="empty-title">{tr("Waiting for the DM")}</p>
+              <span>{tr("The map appears here as soon as the DM opens one.")}</span>
             </div>
           )}
         </main>
 
         <aside style={{ background: "var(--surface)", borderLeft: narrow ? "none" : "1px solid var(--line)", padding: 12, display: tablePanelVisible ? "flex" : "none", flexDirection: "column", gap: 16, minHeight: 0, overflow: "hidden" }}>
           <section>
-            <label className="label" htmlFor="pname" style={{ display: "block", marginBottom: 6 }}>Your name</label>
-            <input id="pname" className="input" value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder="So the DM knows who's who" style={{ width: "100%" }} />
+            <label className="label" htmlFor="pname" style={{ display: "block", marginBottom: 6 }}>{tr("Your name")}</label>
+            <input id="pname" className="input" value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder={tr("So the DM knows who's who")} style={{ width: "100%" }} />
           </section>
           <section>
-            <p className="label" style={{ marginBottom: 6 }}>At the table · {viewers.length}</p>
+            <p className="label" style={{ marginBottom: 6 }}>{tr("At the table")} · {viewers.length}</p>
             {viewers.map((v, i) => (
               <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 2px", fontSize: 13 }}>
                 <span className="dot" style={{ background: v.is_dm ? "var(--dm)" : seats.find((x) => x.id === v.seat_id)?.color ?? "var(--faint)" }} />
                 <span className="ellipsis" style={{ flex: 1 }}>{v.name}</span>
-                {v.is_dm && <span className="badge badge-dm">DM</span>}
-                {!v.is_dm && v.seat_id && v.seat_id === seatId && <span className="badge badge-ok">you</span>}
+                {v.is_dm && <span className="badge badge-dm">{tr("DM")}</span>}
+                {!v.is_dm && v.seat_id && v.seat_id === seatId && <span className="badge badge-ok">{tr("you")}</span>}
               </div>
             ))}
           </section>
           {myToken && (
             <section>
               <p className="label" style={{ marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-                <span className="dot" style={{ background: claim?.color ?? "var(--ok)" }} /> {myToken.label || "Your character"}
+                <span className="dot" style={{ background: claim?.color ?? "var(--ok)" }} /> {myToken.label || tr("Your character")}
               </p>
               <StatusEditor key={myToken.id} hp={myToken.hp} hpMax={myToken.hp_max} conditions={myToken.conditions ?? []} onChange={setMyStatus} compact />
             </section>
           )}
           <section style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
-            <p className="label" style={{ marginBottom: 8 }}>Dice</p>
+            <p className="label" style={{ marginBottom: 8 }}>{tr("Dice")}</p>
             <DicePanel
               rolls={rolls}
               me={playerName.trim() || claim?.name}
               storageKey={`gametable_dice_${token}_${claim?.seat_id ?? "guest"}`}
-              onRoll={(f, v, label) => api.playerRoll(token, f, v, playerName.trim() || claim?.name || "Player", label)}
+              onRoll={(f, v, label) => api.playerRoll(token, f, v, playerName.trim() || claim?.name || tr("Player"), label, claim?.claim_token)}
             />
           </section>
         </aside>
@@ -673,7 +673,7 @@ export default function PlayerPage() {
 
       {initFor && (
         <InitiativeDialog
-          name={myToken?.label || claim?.name || "You"}
+          name={myToken?.label || claim?.name || tr("You")}
           initial={(() => {
             try {
               return Number(window.localStorage.getItem(initKey)) || 0;
@@ -690,16 +690,16 @@ export default function PlayerPage() {
         <Modal onClose={() => setDetail(null)} width={480}>
           <div className="modal-head">
             <h2>{detail.name}</h2>
-            <button className="icon-btn" onClick={() => setDetail(null)} aria-label="Close">✕</button>
+            <button className="icon-btn" onClick={() => setDetail(null)} aria-label={tr("Close")}>✕</button>
           </div>
           {detail.display_image_path && (
-            // eslint-disable-next-line @next/next/no-img-element
+             
             <img src={mediaUrl(detail.display_image_path) ?? ""} alt={detail.name} style={{ width: "100%", borderRadius: 10, marginTop: 12 }} />
           )}
           {detail.public_stats ? (
             <p style={{ whiteSpace: "pre-wrap", color: "#d4d5de", lineHeight: 1.6 }}>{detail.public_stats}</p>
           ) : (
-            <p className="faint">The DM hasn&apos;t shared anything else about this one.</p>
+            <p className="faint">{tr("The DM hasn't shared anything else about this one.")}</p>
           )}
         </Modal>
       )}
@@ -708,7 +708,7 @@ export default function PlayerPage() {
         <Modal onClose={() => setOpenCardId(null)} width={440}>
           <div className="modal-head">
             <span className="label">{KINDS[openCard.kind]?.icon} {KINDS[openCard.kind]?.label}</span>
-            <button className="icon-btn" onClick={() => setOpenCardId(null)} aria-label="Close">✕</button>
+            <button className="icon-btn" onClick={() => setOpenCardId(null)} aria-label={tr("Close")}>✕</button>
           </div>
           <div style={{ marginTop: 8 }}>
             <CardFace
@@ -717,36 +717,36 @@ export default function PlayerPage() {
               mySeat={mySeat}
               onRoll={(f, label) => {
                 api
-                  .playerRoll(token, f, "public", playerName.trim() || claim?.name || "Player", label)
+                  .playerRoll(token, f, "public", playerName.trim() || claim?.name || tr("Player"), label, claim?.claim_token)
                   .then((r) => toast(`🎲 ${label}: ${r.total}`, { kind: "ok" }))
-                  .catch((err) => toast(friendlyError(err, "Couldn't roll."), { kind: "error" }));
+                  .catch((err) => toast(friendlyError(err, tr("Couldn't roll.")), { kind: "error" }));
               }}
             />
           </div>
           <div className="card-actions">
             {openCard.location === "party" ? (
               claim ? (
-                <button className="btn btn-primary btn-block" onClick={() => cardAction(openCard, "me")}>🎒 Take it into {claim.name}&apos;s pack</button>
+                <button className="btn btn-primary btn-block" onClick={() => cardAction(openCard, "me")}>🎒 {tr("Take it into {0}'s pack", claim.name)}</button>
               ) : (
-                <button className="btn btn-block" onClick={() => { setOpenCardId(null); setShowPicker(true); }}>Pick your character to take it</button>
+                <button className="btn btn-block" onClick={() => { setOpenCardId(null); setShowPicker(true); }}>{tr("Pick your character to take it")}</button>
               )
             ) : openCard.holder_seat_id === mySeat ? (
               <>
                 <div style={{ display: "flex", gap: 6 }}>
-                  <select className="input" value={giveTo} onChange={(e) => setGiveTo(e.target.value)} style={{ flex: 1, minWidth: 0 }} aria-label="Give to">
-                    <option value="">Give to…</option>
+                  <select className="input" value={giveTo} onChange={(e) => setGiveTo(e.target.value)} style={{ flex: 1, minWidth: 0 }} aria-label={tr("Give to")}>
+                    <option value="">{tr("Give to…")}</option>
                     {seats.filter((x) => x.id !== mySeat).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                   </select>
-                  <button className="btn btn-primary" disabled={!giveTo} onClick={() => cardAction(openCard, "seat", giveTo)}>Give</button>
+                  <button className="btn btn-primary" disabled={!giveTo} onClick={() => cardAction(openCard, "seat", giveTo)}>{tr("Give")}</button>
                 </div>
-                <button className="btn btn-block" onClick={() => cardAction(openCard, "party")}>👥 Put it on the party table</button>
+                <button className="btn btn-block" onClick={() => cardAction(openCard, "party")}>{tr("👥 Put it on the party table")}</button>
                 {openCard.created_by_seat_id === mySeat ? (
                   <div style={{ display: "flex", gap: 6 }}>
-                    <button className="btn" style={{ flex: 1 }} onClick={() => { setEditingCard({ card: openCard }); setOpenCardId(null); }}>Edit</button>
-                    <button className="btn btn-danger" onClick={() => deletePlayerCard(openCard)}>Delete</button>
+                    <button className="btn" style={{ flex: 1 }} onClick={() => { setEditingCard({ card: openCard }); setOpenCardId(null); }}>{tr("Edit")}</button>
+                    <button className="btn btn-danger" onClick={() => deletePlayerCard(openCard)}>{tr("Delete")}</button>
                   </div>
                 ) : (
-                  <button className="btn btn-ghost btn-block" onClick={() => cardAction(openCard, "dm")} title="Used it up, sold it, lost it">↩ Hand it back to the DM</button>
+                  <button className="btn btn-ghost btn-block" onClick={() => cardAction(openCard, "dm")} title={tr("Used it up, sold it, lost it")}>{tr("↩ Hand it back to the DM")}</button>
                 )}
               </>
             ) : null}
@@ -770,16 +770,16 @@ export default function PlayerPage() {
       {showPicker && (
         <Modal onClose={() => setShowPicker(false)} width={540}>
           <div className="modal-head">
-            <h2>Choose your character</h2>
-            <button className="icon-btn" onClick={() => setShowPicker(false)} aria-label="Close">✕</button>
+            <h2>{tr("Choose your character")}</h2>
+            <button className="icon-btn" onClick={() => setShowPicker(false)} aria-label={tr("Close")}>✕</button>
           </div>
           <p className="muted small" style={{ margin: "6px 0 14px" }}>
-            Welcome to <strong>{campaignName}</strong>. Pick the hero you&apos;re playing — you&apos;ll be able to move their token.
+            {tr("Welcome to")}{" "}<strong>{campaignName}</strong>. {tr("Pick the hero you're playing — you'll be able to move their token.")}
           </p>
           {!claim && (
             <>
-              <label className="field-label" htmlFor="pickname" style={{ marginTop: 0 }}>Your name</label>
-              <input id="pickname" autoFocus className="input" value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder="e.g. Sam" style={{ width: "100%", marginBottom: 14 }} />
+              <label className="field-label" htmlFor="pickname" style={{ marginTop: 0 }}>{tr("Your name")}</label>
+              <input id="pickname" autoFocus className="input" value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder={tr("e.g. Sam")} style={{ width: "100%", marginBottom: 14 }} />
             </>
           )}
           <div style={{ display: "grid", gap: 8 }}>
@@ -801,7 +801,7 @@ export default function PlayerPage() {
                   }}
                 >
                   {s.token_image_path ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                     
                     <img src={mediaUrl(s.token_image_path) ?? ""} alt="" className="thumb" style={{ width: 46, height: 46, border: `2px solid ${s.color}` }} />
                   ) : (
                     <span className="thumb" style={{ width: 46, height: 46, background: s.color }} />
@@ -809,7 +809,7 @@ export default function PlayerPage() {
                   <span style={{ flex: 1 }}>
                     <span style={{ display: "block", fontSize: 15, fontWeight: 600 }}>{s.name}</span>
                     <span className="small" style={{ color: taken ? "var(--faint)" : mine ? "var(--ok)" : "var(--muted)" }}>
-                      {mine ? "You're playing this character" : taken ? `Taken${s.claimed_by ? ` by ${s.claimed_by}` : ""}` : "Available — click to play"}
+                      {mine ? tr("You're playing this character") : taken ? (s.claimed_by ? tr("Taken by {0}", s.claimed_by) : tr("Taken")) : tr("Available — click to play")}
                     </span>
                   </span>
                 </button>
@@ -818,11 +818,11 @@ export default function PlayerPage() {
           </div>
           <div className="modal-foot">
             {claim ? (
-              <button className="btn btn-danger" onClick={() => { setShowPicker(false); leaveSeat(); }}>Leave {claim.name}</button>
+              <button className="btn btn-danger" onClick={() => { setShowPicker(false); leaveSeat(); }}>{tr("Leave {0}", claim.name)}</button>
             ) : (
-              <span className="faint small">You can also just watch.</span>
+              <span className="faint small">{tr("You can also just watch.")}</span>
             )}
-            <button className="btn" onClick={() => setShowPicker(false)}>{claim ? "Close" : "Just watch"}</button>
+            <button className="btn" onClick={() => setShowPicker(false)}>{claim ? tr("Close") : tr("Just watch")}</button>
           </div>
         </Modal>
       )}
@@ -846,11 +846,11 @@ function InitiativeDialog({ name, initial, onRoll, onClose }: { name: string; in
   return (
     <Modal onClose={onClose} width={360}>
       <div className="modal-head">
-        <h2>🎲 Initiative</h2>
-        <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+        <h2>{tr("🎲 Initiative")}</h2>
+        <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}>✕</button>
       </div>
       <p className="small muted" style={{ margin: "6px 0 14px" }}>
-        {name} rolls a d20 plus their initiative bonus. Everyone sees the roll, and you take your place in the order.
+        {name}{" "}{tr("rolls a d20 plus their initiative bonus. Everyone sees the roll, and you take your place in the order.")}
       </p>
       <form
         onSubmit={(e) => {
@@ -860,12 +860,12 @@ function InitiativeDialog({ name, initial, onRoll, onClose }: { name: string; in
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "center" }}>
           <span style={{ fontSize: 22, fontWeight: 700 }}>d20</span>
-          <button type="button" className="icon-btn" onClick={() => setBonus((b) => clamp(b - 1))} aria-label="Lower bonus">−</button>
+          <button type="button" className="icon-btn" onClick={() => setBonus((b) => clamp(b - 1))} aria-label={tr("Lower bonus")}>−</button>
           <input className="input num" style={{ width: 70, fontSize: 18 }} type="number" value={bonus} autoFocus
-            onChange={(e) => setBonus(clamp(Number(e.target.value)))} aria-label="Initiative bonus" />
-          <button type="button" className="icon-btn" onClick={() => setBonus((b) => clamp(b + 1))} aria-label="Raise bonus">+</button>
+            onChange={(e) => setBonus(clamp(Number(e.target.value)))} aria-label={tr("Initiative bonus")} />
+          <button type="button" className="icon-btn" onClick={() => setBonus((b) => clamp(b + 1))} aria-label={tr("Raise bonus")}>+</button>
         </div>
-        <button className="btn btn-primary btn-block" style={{ marginTop: 16 }}>Roll d20{bonus >= 0 ? "+" : "−"}{Math.abs(bonus)}</button>
+        <button className="btn btn-primary btn-block" style={{ marginTop: 16 }}>{tr("Roll d20")}{bonus >= 0 ? "+" : "−"}{Math.abs(bonus)}</button>
       </form>
     </Modal>
   );

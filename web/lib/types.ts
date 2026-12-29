@@ -14,6 +14,9 @@ export interface Campaign {
   active_map_id: string | null;
   active_image_id: string | null;
   archived_at: string | null;
+  /** On the "Tables tonight" page, for people who walk in. */
+  table_open: boolean;
+  table_info: { blurb: string; when: string; level: string };
   created_at: string;
 }
 
@@ -238,4 +241,91 @@ export interface PlayerState {
   tokens: Token[];
   active_image: GalleryImage | null;
   seat_id: string | null;
+}
+
+/** The glass of a TV and what goes on it besides the map. */
+export interface ScreenSettings {
+  diagonal_in: number | null;
+  fine: number;
+  rotate: number;
+  tokens: "all" | "no_party" | "none";
+  grid: boolean;
+  turns: boolean;
+  dice: boolean;
+  qr: boolean;
+}
+
+/** Where a TV looks. */
+export interface ScreenView {
+  mode: "fit" | "area" | "inch";
+  x: number | null;
+  y: number | null;
+  w: number | null;
+  h: number | null;
+  blank: boolean;
+  calibrate: boolean;
+}
+
+export interface TvScreen {
+  id: string;
+  name: string;
+  settings: ScreenSettings;
+  view: ScreenView;
+  online: boolean;
+  rect: { x: number; y: number; w: number; h: number } | null;
+}
+
+export interface House {
+  name: string;
+  /** "first": nobody has an account yet. */
+  registration: "first" | "open" | "code" | "closed";
+  board: boolean;
+  lan_address: string | null;
+}
+
+export interface HouseSettings {
+  name: string;
+  registration: "open" | "code" | "closed";
+  board: boolean;
+  code: string;
+}
+
+export interface HouseUser {
+  id: string;
+  email: string;
+  display_name: string;
+  is_admin: boolean;
+  campaigns: number;
+  created_at: string;
+}
+
+export interface OpenTable {
+  name: string;
+  dm: string;
+  blurb: string;
+  when: string;
+  level: string;
+  seats: number;
+  free: number;
+  token: string;
+  dm_here: boolean;
+}
+
+export interface Tonight {
+  name: string;
+  board: boolean;
+  lan_address: string | null;
+  tables: OpenTable[];
+}
+
+export interface Adventure {
+  id: string;
+  name: string;
+  description: string;
+  lang: string;
+  heroes: number;
+  maps: number;
+  built_in: boolean;
+  by: string;
+  mine: boolean;
 }

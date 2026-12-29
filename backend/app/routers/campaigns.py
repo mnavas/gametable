@@ -97,7 +97,7 @@ def list_share_links(campaign: Campaign = Depends(get_owned_campaign), db: Sessi
 
 
 @router.post("/{campaign_id}/share-links", response_model=ShareLinkOut, status_code=status.HTTP_201_CREATED)
-def create_share_link(
+async def create_share_link(
     payload: ShareLinkCreate,
     campaign: Campaign = Depends(get_owned_campaign),
     db: Session = Depends(get_db),
@@ -113,6 +113,7 @@ def create_share_link(
     db.add(link)
     db.commit()
     db.refresh(link)
+    await hub.kick(campaign.id, lambda c: c.screen_id is not None)  # a TV comes back at once, with this link
     return link
 
 

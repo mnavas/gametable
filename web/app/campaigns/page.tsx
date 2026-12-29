@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import Account from "../../components/Account";
+import { LanguageSwitch } from "../../components/Language";
 import { Logo, friendlyError, useUI } from "../../components/ui";
-import { api, getToken, setToken } from "../../lib/api";
-import type { Campaign, User } from "../../lib/types";
-
-/** The free CC BY 4.0 one-shot that ships in the repo (fetched only when the DM asks). */
-const ONE_SHOT_URL = "https://raw.githubusercontent.com/mnavas/gametable/main/content/adventures/the-sunless-shrine.zip";
-const ONE_SHOT_PAGE = "https://github.com/mnavas/gametable/tree/main/content/adventures";
+import { ApiError, api, getToken, setToken } from "../../lib/api";
+import { lang, locale, plural, tr } from "../../lib/i18n";
+import type { Adventure, Campaign, User } from "../../lib/types";
 
 export default function CampaignsPage() {
   const router = useRouter();
@@ -20,6 +19,8 @@ export default function CampaignsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [shelf, setShelf] = useState<Adventure[]>([]);
+  const [account, setAccount] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -31,14 +32,19 @@ export default function CampaignsPage() {
       try {
         setMe(await api.me());
         setCampaigns(await api.listCampaigns());
-      } catch {
-        setToken(null);
-        router.push("/login");
+        // Those in the reader's language first.
+        const all = await api.library().catch(() => [] as Adventure[]);
+        setShelf([...all].sort((a, b) => Number(b.lang === lang) - Number(a.lang === lang)));
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setToken(null);
+          router.push("/login");
+        } else toast(friendlyError(err, tr("Couldn't load your campaigns.")), { kind: "error" });
       } finally {
         setLoading(false);
       }
     })();
-  }, [router]);
+  }, [router, toast]);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,45 +54,63 @@ export default function CampaignsPage() {
       const c = await api.createCampaign(name.trim());
       router.push(`/campaigns/${c.id}`);
     } catch (err) {
-      toast(friendlyError(err, "Couldn't create the campaign."), { kind: "error" });
+      toast(friendlyError(err, tr("Couldn't create the campaign.")), { kind: "error" });
       setBusy(null);
     }
   };
 
   const importFile = async (file: File) => {
     if (!/\.zip$/i.test(file.name)) {
-      toast(`“${file.name}” isn't a campaign bundle — bundles are .zip files exported from GameTable.`, { kind: "error" });
+      toast(tr("“{0}” isn't a campaign bundle — bundles are .zip files exported from GameTable.", file.name), { kind: "error" });
       return;
     }
     setBusy("import");
     try {
       const c = await api.importBundle(file);
-      toast(`Imported · ${c.name}`, { kind: "ok" });
+      toast(tr("Imported · {0}", c.name), { kind: "ok" });
       router.push(`/campaigns/${c.id}`);
     } catch (err) {
-      toast(friendlyError(err, "That bundle couldn't be imported."), { kind: "error" });
+      toast(friendlyError(err, tr("That bundle couldn't be imported.")), { kind: "error" });
       setBusy(null);
     }
   };
 
-  const importOneShot = async () => {
-    setBusy("oneshot");
+  const startAdventure = async (a: Adventure) => {
+    setBusy(`start:${a.id}`);
     try {
-      const res = await fetch(ONE_SHOT_URL);
-      if (!res.ok) throw new Error("download");
-      const blob = await res.blob();
-      const c = await api.importBundle(new File([blob], "the-sunless-shrine.zip", { type: "application/zip" }));
-      toast(`Ready to run · ${c.name}`, { kind: "ok" });
+      const c = await api.startAdventure(a.id);
+      toast(tr("Ready to play · {0}", c.name), { kind: "ok" });
       router.push(`/campaigns/${c.id}`);
     } catch (err) {
       setBusy(null);
-      const offline = err instanceof Error && (err.message === "download" || /fetch/i.test(err.message));
-      toast(
-        offline
-          ? "Couldn't download the one-shot (no internet?). Grab the .zip from the repo and drop it here."
-          : friendlyError(err, "Couldn't import the one-shot."),
-        { kind: "error", action: offline ? { label: "Open repo", run: () => window.open(ONE_SHOT_PAGE, "_blank") } : undefined },
-      );
+      toast(friendlyError(err, tr("Couldn't start that adventure.")), { kind: "error" });
+    }
+  };
+
+  const shareAdventure = async (c: Campaign) => {
+    const ok = await confirm({
+      title: tr("Share “{0}” with the other DMs here?", c.name),
+      body: tr("They can start their own copy from the shelf. They will read everything in it, your secret notes included. Later changes of yours don't reach the shelf."),
+      confirmLabel: tr("Put it on the shelf"),
+    });
+    if (!ok) return;
+    try {
+      await api.shareAdventure(c.id);
+      setShelf(await api.library());
+      toast(tr("On the shelf · {0}", c.name), { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, tr("Couldn't share it.")), { kind: "error" });
+    }
+  };
+
+  const unshare = async (a: Adventure) => {
+    const ok = await confirm({ title: tr("Take “{0}” off the shelf?", a.name), body: tr("Copies that DMs already started stay with them."), confirmLabel: tr("Take it off"), danger: true });
+    if (!ok) return;
+    try {
+      await api.unshareAdventure(a.id);
+      setShelf((x) => x.filter((y) => y.id !== a.id));
+    } catch (err) {
+      toast(friendlyError(err, tr("Couldn't take it off.")), { kind: "error" });
     }
   };
 
@@ -94,9 +118,9 @@ export default function CampaignsPage() {
     setBusy(`export:${c.id}`);
     try {
       await api.exportBundle(c.id);
-      toast(`Exported · ${c.name} — check your downloads`, { kind: "ok" });
+      toast(tr("Exported · {0} — check your downloads", c.name), { kind: "ok" });
     } catch (err) {
-      toast(friendlyError(err, "Export failed."), { kind: "error" });
+      toast(friendlyError(err, tr("Export failed.")), { kind: "error" });
     } finally {
       setBusy(null);
     }
@@ -104,23 +128,23 @@ export default function CampaignsPage() {
 
   const onDelete = async (c: Campaign) => {
     const ok = await confirm({
-      title: `Delete “${c.name}”?`,
+      title: tr("Delete “{0}”?", c.name),
       body: (
         <>
-          Every map, creature, note and image in it is removed for good, and its table link stops working.{" "}
-          <strong>Export it first</strong> if you might want it back.
+          {tr("Every map, creature, note and image in it is removed for good, and its table link stops working.")}{" "}
+          <strong>{tr("Export it first")}</strong>{" "}{tr("if you might want it back.")}
         </>
       ),
-      confirmLabel: "Delete campaign",
+      confirmLabel: tr("Delete campaign"),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.deleteCampaign(c.id);
       setCampaigns((prev) => prev.filter((x) => x.id !== c.id));
-      toast(`Deleted · ${c.name}`);
+      toast(tr("Deleted · {0}", c.name));
     } catch (err) {
-      toast(friendlyError(err, "Couldn't delete the campaign."), { kind: "error" });
+      toast(friendlyError(err, tr("Couldn't delete the campaign.")), { kind: "error" });
     }
   };
 
@@ -129,7 +153,7 @@ export default function CampaignsPage() {
     router.push("/login");
   };
 
-  if (loading) return <main className="empty" style={{ height: "100vh" }}>Loading your campaigns…</main>;
+  if (loading) return <main className="empty" style={{ height: "100vh" }}>{tr("Loading your campaigns…")}</main>;
 
   return (
     <div
@@ -150,86 +174,87 @@ export default function CampaignsPage() {
         if (f) importFile(f);
       }}
     >
-      <header style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 20px", borderBottom: "1px solid var(--line)", background: "var(--surface)" }}>
+      <header className="bar">
         <Logo size={26} />
-        <strong style={{ fontSize: 16 }}>GameTable</strong>
+        <strong style={{ fontSize: 16 }}>{tr("GameTable")}</strong>
         <div style={{ flex: 1 }} />
-        <span className="muted small">{me?.display_name}</span>
-        <button className="btn btn-ghost btn-sm" onClick={logout}>Log out</button>
+        <LanguageSwitch />
+        {me?.is_admin && <Link href="/house" className="btn btn-ghost btn-sm" title={tr("Name, DM accounts and the page with tonight's tables")}>🏠 {tr("Your house")}</Link>}
+        <button className="btn btn-ghost btn-sm ellipsis" style={{ maxWidth: 160 }} onClick={() => setAccount(true)} title={tr("Change your password")}>{me?.display_name}</button>
+        <button className="btn btn-ghost btn-sm" onClick={logout}>{tr("Log out")}</button>
       </header>
 
-      <main style={{ maxWidth: 860, margin: "0 auto", padding: "32px 20px 60px" }}>
+      <main className="page" style={{ maxWidth: 860 }}>
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 26 }}>Your campaigns</h1>
-            <p className="muted" style={{ margin: "6px 0 0" }}>Open one to run the table. Build at home, export a .zip, import it anywhere.</p>
+            <h1 style={{ margin: 0, fontSize: 26 }}>{tr("Your campaigns")}</h1>
+            <p className="muted" style={{ margin: "6px 0 0" }}>{tr("Open one to run the table. Build at home, export a .zip, import it anywhere.")}</p>
           </div>
           <input ref={fileRef} type="file" accept=".zip,application/zip" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importFile(f); }} />
-          <button className="btn" onClick={() => fileRef.current?.click()} disabled={!!busy} title="Import a .zip campaign bundle (or drop it anywhere on this page)">
-            {busy === "import" ? "Importing…" : "⬆ Import bundle"}
+          <button className="btn" onClick={() => fileRef.current?.click()} disabled={!!busy} title={tr("Import a .zip campaign bundle (or drop it anywhere on this page)")}>
+            {busy === "import" ? tr("Importing…") : tr("⬆ Import bundle")}
           </button>
         </div>
 
-        <form onSubmit={create} className="card" style={{ display: "flex", gap: 8, padding: 10, marginTop: 20 }}>
-          <input className="input input-lg" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name a new campaign — e.g. Curse of the Hollow King" style={{ flex: 1 }} autoFocus={campaigns.length === 0} />
+        <form onSubmit={create} className="card" style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 10, marginTop: 20 }}>
+          <input className="input input-lg" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Name a new campaign — e.g. Curse of the Hollow King")} style={{ flex: "1 1 220px" }} autoFocus={campaigns.length === 0} />
           <button className="btn btn-primary btn-lg" disabled={!name.trim() || busy === "create"}>
-            {busy === "create" ? "Creating…" : "Create campaign"}
+            {busy === "create" ? tr("Creating…") : tr("Create campaign")}
           </button>
         </form>
 
-        {campaigns.length === 0 ? (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 22 }}>
-            <div className="card" style={{ padding: 22, display: "flex", flexDirection: "column", gap: 10, borderColor: "rgba(99,102,241,.45)" }}>
-              <span style={{ fontSize: 30 }}>🕯</span>
-              <strong style={{ fontSize: 17 }}>Try the free one-shot</strong>
-              <span className="muted small">
-                <em>The Sunless Shrine</em> — a ready-to-run 2–3 hour D&amp;D 5e adventure with an illustrated map, tokens,
-                four pre-made heroes and full DM notes. CC BY 4.0.
-              </span>
-              <div style={{ flex: 1 }} />
-              <button className="btn btn-primary" onClick={importOneShot} disabled={!!busy}>
-                {busy === "oneshot" ? "Downloading & importing…" : "Add The Sunless Shrine"}
-              </button>
-            </div>
-            <button
-              className={`card dropzone ${dragOver ? "over" : ""}`}
-              onClick={() => fileRef.current?.click()}
-              style={{ padding: 22, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, color: "var(--muted)", textAlign: "center" }}
-            >
-              <span style={{ fontSize: 30 }}>📦</span>
-              <strong style={{ color: "var(--text)", fontSize: 17 }}>Have a campaign bundle?</strong>
-              <span className="small">Drop the .zip here, or click to choose it.</span>
-            </button>
-          </div>
-        ) : (
+        {dragOver && <div className="dropzone over empty" style={{ padding: 18, marginTop: 22 }}>{tr("Drop the .zip to import it as a new campaign")}</div>}
+
+        {campaigns.length > 0 && (
           <div style={{ display: "grid", gap: 10, marginTop: 22 }}>
-            {dragOver && (
-              <div className="dropzone over empty" style={{ padding: 18 }}>Drop the .zip to import it as a new campaign</div>
-            )}
             {campaigns.map((c) => (
-              <div key={c.id} className="card campaign-card" style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 14px 14px 18px" }}>
-                <Link href={`/campaigns/${c.id}`} style={{ flex: 1, minWidth: 0, color: "inherit", textDecoration: "none" }}>
-                  <strong style={{ fontSize: 16.5 }}>{c.name}</strong>
+              <div key={c.id} className="card campaign-card">
+                <Link href={`/campaigns/${c.id}`} style={{ flex: "1 1 240px", minWidth: 0, color: "inherit", textDecoration: "none" }}>
+                  <strong style={{ fontSize: 16.5 }}>{c.name}</strong> {c.table_open && <span className="badge badge-ok">{tr("open to walk-ins")}</span>}
                   <div className="muted small" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", marginTop: 2 }}>
-                    {c.description || "No description"}
+                    {c.description || tr("No description")}
                   </div>
-                  <div className="faint" style={{ fontSize: 11.5, marginTop: 4 }}>Created {new Date(c.created_at).toLocaleDateString()}</div>
+                  <div className="faint" style={{ fontSize: 11.5, marginTop: 4 }}>{tr("Created {0}", new Date(c.created_at).toLocaleDateString(locale))}</div>
                 </Link>
-                <button className="btn btn-sm btn-ghost" onClick={() => onExport(c)} disabled={busy === `export:${c.id}`} title="Download as a .zip bundle">
-                  {busy === `export:${c.id}` ? "Exporting…" : "⬇ Export"}
+                <button className="btn btn-sm btn-ghost" onClick={() => shareAdventure(c)} title={tr("Let the other DMs here start their own copy")}>📚 {tr("Share")}</button>
+                <button className="btn btn-sm btn-ghost" onClick={() => onExport(c)} disabled={busy === `export:${c.id}`} title={tr("Download as a .zip bundle")}>
+                  {busy === `export:${c.id}` ? tr("Exporting…") : <>⬇ {tr("Export")}</>}
                 </button>
-                <button className="icon-btn" onClick={() => onDelete(c)} title="Delete campaign">🗑</button>
-                <Link href={`/campaigns/${c.id}`} className="btn btn-primary">Open</Link>
+                <button className="icon-btn" onClick={() => onDelete(c)} title={tr("Delete campaign")} aria-label={tr("Delete campaign")}>🗑</button>
+                <Link href={`/campaigns/${c.id}`} className="btn btn-primary">{tr("Open")}</Link>
               </div>
             ))}
-            <p className="faint small" style={{ textAlign: "center", marginTop: 8 }}>
-              Want the free one-shot?{" "}
-              <button className="btn btn-ghost btn-sm" onClick={importOneShot} disabled={!!busy} style={{ color: "var(--accent-text)" }}>
-                {busy === "oneshot" ? "Importing…" : "Add The Sunless Shrine"}
-              </button>
-            </p>
           </div>
         )}
+
+        {shelf.length > 0 && (
+          <section style={{ marginTop: 34 }}>
+            <h2 style={{ margin: 0, fontSize: 19 }}>📚 {tr("Ready to play")}</h2>
+            <p className="muted small" style={{ margin: "4px 0 12px" }}>{tr("Maps, characters and DM notes included. Every start is a fresh copy, so each group begins at the beginning.")}</p>
+            <div className="shelf">
+              {shelf.map((a) => (
+                <div key={a.id} className="card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <strong style={{ fontSize: 16.5 }}>{a.name}</strong>
+                  <span style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                    {a.lang && <span className="badge" lang={a.lang}>{a.lang === "es" ? tr("Español") : tr("English")}</span>}
+                    {a.heroes > 0 && <span className="badge badge-ok">{plural(a.heroes, "hero", "heroes")}</span>}
+                    <span className="badge">{plural(a.maps, "map")}</span>
+                    {a.by && <span className="badge badge-dm">{tr("by {0}", a.by)}</span>}
+                  </span>
+                  <span className="muted small shelf-text">{a.description}</span>
+                  <div style={{ flex: 1 }} />
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button className={`btn ${campaigns.length ? "" : "btn-primary"}`} style={{ flex: 1 }} onClick={() => startAdventure(a)} disabled={!!busy}>
+                      {busy === `start:${a.id}` ? tr("Setting the table…") : tr("Start this adventure")}
+                    </button>
+                    {a.mine && <button className="icon-btn" onClick={() => unshare(a)} title={tr("Take it off the shelf")} aria-label={tr("Take it off the shelf")}>🗑</button>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {account && me && <Account me={me} onClose={() => setAccount(false)} />}
       </main>
     </div>
   );

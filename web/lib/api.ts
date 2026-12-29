@@ -1,5 +1,13 @@
 // Typed REST client for the GameTable API.
 import type {
+  Adventure,
+  House,
+  HouseSettings,
+  HouseUser,
+  ScreenSettings,
+  ScreenView,
+  Tonight,
+  TvScreen,
   Card,
   CardLocation,
   CombatDM,
@@ -18,32 +26,13 @@ import type {
   Token,
   User,
 } from "./types";
-
-/** The API address the app was built with (NEXT_PUBLIC_API_URL). */
-export const CONFIGURED_API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001").replace(/\/$/, "");
+import { tr, trServer } from "./i18n";
 
 const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])$/i;
 export const isLoopback = (hostname: string) => LOOPBACK.test(hostname);
 
-/**
- * Where the API is for a page opened at `pageUrl`. Built with a localhost API (the
- * home default), a page opened at 192.168.1.20:3000 or mypc.local talks to the API on
- * that same host — so phones on the Wi-Fi work without rebuilding. A real public API
- * address (online installs) is used as is.
- */
-export function apiUrlFor(pageUrl: { hostname: string; protocol: string }): string {
-  try {
-    const api = new URL(CONFIGURED_API_URL);
-    if (!isLoopback(api.hostname) || isLoopback(pageUrl.hostname)) return CONFIGURED_API_URL;
-    api.hostname = pageUrl.hostname;
-    if (pageUrl.protocol === "https:") api.protocol = "https:";
-    return api.origin;
-  } catch {
-    return CONFIGURED_API_URL;
-  }
-}
-
-export const API_URL = typeof window === "undefined" ? CONFIGURED_API_URL : apiUrlFor(window.location);
+/** The server is always at /api of the address this page was opened with (see next.config.js). */
+export const API_URL = typeof window === "undefined" ? "" : `${window.location.origin}/api`;
 
 const TOKEN_KEY = "gametable_token";
 
@@ -81,17 +70,18 @@ export class ApiError extends Error {
 
 /** FastAPI validation errors arrive as a list of {loc, msg}; turn them into a sentence. */
 function readableDetail(detail: unknown): string {
-  if (typeof detail === "string") return detail;
+  if (typeof detail === "string") return trServer(detail);
   if (Array.isArray(detail)) {
     return detail
       .map((d) => {
         const field = Array.isArray(d?.loc) ? String(d.loc[d.loc.length - 1]).replace(/_/g, " ") : "";
-        const msg = String(d?.msg ?? "is invalid").replace(/^Value error, /, "");
-        return field && field !== "body" ? `${field[0].toUpperCase()}${field.slice(1)}: ${msg}` : msg;
+        const name = field && tr(`${field[0].toUpperCase()}${field.slice(1)}`);
+        const msg = trServer(String(d?.msg ?? "is invalid").replace(/^Value error, /, "").replace(/^(value is not a valid email address).*/, "$1"));
+        return name && field !== "body" ? `${name}: ${msg}` : msg;
       })
       .join(" · ");
   }
-  return "Something went wrong";
+  return tr("Something went wrong");
 }
 
 async function request<T>(path: string, opts: RequestInit = {}, auth = true): Promise<T> {
@@ -130,8 +120,8 @@ interface AuthResponse {
 
 export const api = {
   // --- Auth ---
-  async register(email: string, password: string, display_name: string): Promise<AuthResponse> {
-    return request("/auth/register", { method: "POST", body: JSON.stringify({ email, password, display_name }) }, false);
+  async register(email: string, password: string, display_name: string, code = ""): Promise<AuthResponse> {
+    return request("/auth/register", { method: "POST", body: JSON.stringify({ email, password, display_name, code }) }, false);
   },
   async login(email: string, password: string): Promise<AuthResponse> {
     return request("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false);
@@ -139,6 +129,38 @@ export const api = {
   async me(): Promise<User> {
     return request("/auth/me");
   },
+
+  changePassword: (current: string, next: string) =>
+    request<AuthResponse>("/auth/password", { method: "POST", body: JSON.stringify({ current, new: next }) }),
+
+  // --- The house: its name, its DMs, and the tables open tonight ---
+  house: () => request<House>("/house", {}, false),
+  tonight: () => request<Tonight>("/tonight", {}, false),
+  houseSettings: () => request<HouseSettings>("/house/settings"),
+  updateHouse: (data: Partial<HouseSettings>) => request<HouseSettings>("/house/settings", { method: "PATCH", body: JSON.stringify(data) }),
+  newHouseCode: () => request<HouseSettings>("/house/code", { method: "POST" }),
+  houseUsers: () => request<HouseUser[]>("/house/users"),
+  createHouseUser: (email: string, display_name: string) =>
+    request<{ email: string; password: string }>("/house/users", { method: "POST", body: JSON.stringify({ email, display_name }) }),
+  resetHouseUser: (id: string) => request<{ email: string; password: string }>(`/house/users/${id}/password`, { method: "POST" }),
+  deleteHouseUser: (id: string) => request<void>(`/house/users/${id}`, { method: "DELETE" }),
+
+  // --- Adventures ready to start ---
+  library: () => request<Adventure[]>("/library"),
+  startAdventure: (id: string) => request<Campaign>(`/library/${id}/start`, { method: "POST" }),
+  shareAdventure: (campaignId: string) => request<{ id: string }>("/library", { method: "POST", body: JSON.stringify({ campaign_id: campaignId }) }),
+  unshareAdventure: (id: string) => request<void>(`/library/${id}`, { method: "DELETE" }),
+
+  // --- Screens (a TV as the table) ---
+  newScreen: () => request<{ code: string; secret: string }>("/screens", { method: "POST" }, false),
+  screenState: (secret: string) =>
+    request<{ code: string; connected: boolean; house: string; board: boolean }>(`/screens/state?secret=${encodeURIComponent(secret)}`, {}, false),
+  listScreens: (campaignId: string) => request<TvScreen[]>(`/campaigns/${campaignId}/screens`),
+  connectScreen: (campaignId: string, code: string, name: string) =>
+    request<TvScreen & { secret?: string }>(`/campaigns/${campaignId}/screens`, { method: "POST", body: JSON.stringify({ code, name }) }),
+  updateScreen: (campaignId: string, id: string, data: { name?: string; settings?: Partial<ScreenSettings>; view?: Partial<ScreenView> }) =>
+    request<TvScreen>(`/campaigns/${campaignId}/screens/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  disconnectScreen: (campaignId: string, id: string) => request<void>(`/campaigns/${campaignId}/screens/${id}`, { method: "DELETE" }),
 
   // --- Campaigns ---
   listCampaigns: () => request<Campaign[]>("/campaigns"),
@@ -338,8 +360,8 @@ export const api = {
   playerTokenStatus: (shareToken: string, claimToken: string | null | undefined, tokenId: string, data: { hp?: number | null; hp_max?: number | null; conditions?: string[] }) =>
     request<Token>(playPath(`/play/tokens/${tokenId}/status`, shareToken, claimToken), { method: "POST", body: JSON.stringify(data) }, false),
   playerDiceLog: (shareToken: string) => request<DiceRoll[]>(`/play/dice?share_token=${encodeURIComponent(shareToken)}`, {}, false),
-  playerRoll: (shareToken: string, formula: string, visibility: string, player_name: string, label?: string) =>
-    request<DiceRoll>(`/play/roll?share_token=${encodeURIComponent(shareToken)}`, {
+  playerRoll: (shareToken: string, formula: string, visibility: string, player_name: string, label?: string, claimToken?: string | null) =>
+    request<DiceRoll>(playPath("/play/roll", shareToken, claimToken), {
       method: "POST",
       body: JSON.stringify({ formula, visibility, player_name, label }),
     }, false),

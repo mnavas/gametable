@@ -4,28 +4,29 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { mediaUrl } from "../lib/api";
 import type { Card, CardEvent, CardField, CardKind, CardLocation, Seat } from "../lib/types";
 import { Modal } from "./ui";
+import { tr } from "../lib/i18n";
 
 /* ------------------------------------------------------------------ kinds */
 
 export const KINDS: Record<CardKind, { icon: string; label: string; color: string; hint: string; fields: [string, boolean][] }> = {
   item: {
-    icon: "🎁", label: "Item", color: "#e0a458", hint: "Gear, loot, treasure",
-    fields: [["Weight", false], ["Damage", false], ["Rarity", false], ["Sells for", true]],
+    icon: "🎁", label: tr("Item"), color: "#e0a458", hint: tr("Gear, loot, treasure"),
+    fields: [[tr("Weight"), false], [tr("Damage"), false], [tr("Rarity"), false], [tr("Sells for"), true]],
   },
   quest: {
-    icon: "📜", label: "Quest", color: "#4fbf8a", hint: "A job, a promise, a goal",
-    fields: [["Given by", false], ["Reward", false], ["Where", false], ["The truth", true]],
+    icon: "📜", label: tr("Quest"), color: "#4fbf8a", hint: tr("A job, a promise, a goal"),
+    fields: [[tr("Given by"), false], [tr("Reward"), false], [tr("Where"), false], [tr("The truth"), true]],
   },
   spell: {
-    icon: "✨", label: "Spell", color: "#a78bfa", hint: "Spells, abilities, feats",
-    fields: [["Level", false], ["Casting time", false], ["Range", false], ["Duration", false], ["Damage", false]],
+    icon: "✨", label: tr("Spell"), color: "#a78bfa", hint: tr("Spells, abilities, feats"),
+    fields: [[tr("Level"), false], [tr("Casting time"), false], [tr("Range"), false], [tr("Duration"), false], [tr("Damage"), false]],
   },
   clue: {
-    icon: "🔍", label: "Clue", color: "#60a5fa", hint: "A letter, a rumour, a lead",
-    fields: [["Found at", false], ["Points to", true]],
+    icon: "🔍", label: tr("Clue"), color: "#60a5fa", hint: tr("A letter, a rumour, a lead"),
+    fields: [[tr("Found at"), false], [tr("Points to"), true]],
   },
   other: {
-    icon: "🃏", label: "Other", color: "#a1a1b5", hint: "Anything else",
+    icon: "🃏", label: tr("Other"), color: "#a1a1b5", hint: tr("Anything else"),
     fields: [["", false]],
   },
 };
@@ -65,15 +66,15 @@ export function glyphFor(card: Pick<Card, "kind" | "title">): string {
 }
 
 export function seatName(seats: Seat[], id: string | null | undefined): string {
-  return seats.find((s) => s.id === id)?.name ?? "Someone";
+  return seats.find((s) => s.id === id)?.name ?? tr("Someone");
 }
 
 /** Where a card is, said plainly: "Your deck", "Party table", "Pip's pack". */
 export function placeLabel(card: Pick<Card, "location" | "holder_seat_id">, seats: Seat[], opts: { dm: boolean; mySeat?: string | null }): string {
-  if (card.location === "dm") return opts.dm ? "Your deck" : "With the DM";
-  if (card.location === "party") return "Party table";
-  if (opts.mySeat && card.holder_seat_id === opts.mySeat) return "Your pack";
-  return card.holder_seat_id ? `${seatName(seats, card.holder_seat_id)}'s pack` : "Nobody's pack";
+  if (card.location === "dm") return opts.dm ? tr("Your deck") : tr("With the DM");
+  if (card.location === "party") return tr("Party table");
+  if (opts.mySeat && card.holder_seat_id === opts.mySeat) return tr("Your pack");
+  return card.holder_seat_id ? tr("{0}'s pack", seatName(seats, card.holder_seat_id)) : tr("Nobody's pack");
 }
 
 function placeIcon(location: CardLocation): string {
@@ -111,7 +112,7 @@ function DiceText({ text, label, onRoll }: { text: string; label: string; onRoll
     if (i > last) out.push(text.slice(last, i));
     const formula = m[1].replace(/−/g, "-").replace(/\s+/g, "").toLowerCase();
     out.push(
-      <button key={i} type="button" className="dice-chip" title={`Roll ${formula} — everyone sees it`}
+      <button key={i} type="button" className="dice-chip" title={tr("Roll {0} — everyone sees it", formula)}
         onClick={(e) => { e.stopPropagation(); onRoll(formula.startsWith("d") ? `1${formula}` : formula, label); }}>
         🎲 {m[1]}
       </button>,
@@ -135,12 +136,12 @@ export function CardFace({ card, seats, showSecrets = false, compact = false, my
       className={`gc ${compact ? "gc-compact" : ""} ${onClick ? "gc-click" : ""}`}
       style={{ ["--k" as string]: k.color }}
       onClick={onClick}
-      title={onClick ? `${card.title} — open` : undefined}
+      title={onClick ? tr("{0} — open", card.title) : undefined}
     >
       {ribbon && <span className="gc-ribbon">{ribbon}</span>}
       <div className={`gc-art ${art ? "" : "gc-art-empty"}`}>
         {art ? (
-          // eslint-disable-next-line @next/next/no-img-element
+           
           <img src={art} alt="" draggable={false} />
         ) : (
           <span className="gc-glyph" aria-hidden>{glyphFor(card)}</span>
@@ -154,20 +155,20 @@ export function CardFace({ card, seats, showSecrets = false, compact = false, my
         {shown.length > 0 && (
           <dl className="gc-fields">
             {shown.map((f, i) => (
-              <div key={i} className={`gc-field ${f.secret ? "gc-secret" : ""}`} title={f.secret ? "Only you see this" : undefined}>
+              <div key={i} className={`gc-field ${f.secret ? "gc-secret" : ""}`} title={f.secret ? tr("Only you see this") : undefined}>
                 <dt>{f.secret && "🔒 "}{f.label || "—"}</dt>
                 <dd>{f.value ? <DiceText text={f.value} label={f.label ? `${card.title} · ${f.label}` : card.title} onRoll={roll} /> : "—"}</dd>
               </div>
             ))}
-            {compact && fields.length > shown.length && <div className="gc-more">+{fields.length - shown.length} more</div>}
+            {compact && fields.length > shown.length && <div className="gc-more">+{fields.length - shown.length}{" "}{tr("more")}</div>}
           </dl>
         )}
         {showSecrets && !compact && card.dm_notes?.trim() && (
-          <div className="gc-dmnote"><b>🔒 DM notes</b>{card.dm_notes}</div>
+          <div className="gc-dmnote"><b>{tr("🔒 DM notes")}</b>{card.dm_notes}</div>
         )}
         <div className="gc-foot">
           <span className={`gc-place gc-place-${card.location}`}>{placeIcon(card.location)} {placeLabel(card, seats, { dm, mySeat })}</span>
-          {madeBy && <span className="gc-by">by {madeBy}</span>}
+          {madeBy && <span className="gc-by">{tr("by {0}", madeBy)}</span>}
         </div>
       </div>
     </Tag>
@@ -253,7 +254,7 @@ export function CardEditor({ card, mode, seats, mySeat, initialKind, onSave, onD
 
   const shownImage = image === "clear" ? null : preview ?? card?.image_path ?? null;
   const previewCard: Card = {
-    id: card?.id ?? "new", kind: d.kind, title: d.title || "Untitled card", tagline: d.tagline, body: d.body,
+    id: card?.id ?? "new", kind: d.kind, title: d.title || tr("Untitled card"), tagline: d.tagline, body: d.body,
     fields: d.fields, dm_notes: d.dm_notes, image_path: null, location: d.location, holder_seat_id: d.holder_seat_id,
     created_by_seat_id: card?.created_by_seat_id ?? (isDM ? null : mySeat ?? null), updated_at: "",
   };
@@ -263,13 +264,13 @@ export function CardEditor({ card, mode, seats, mySeat, initialKind, onSave, onD
     <Modal onClose={onClose} dirty={dirty} width={isDM ? 900 : 760}>
       <div onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save(); }}>
         <div className="modal-head">
-          <h2>{card ? "Edit card" : isDM ? "New card" : "New card for your pack"}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+          <h2>{card ? tr("Edit card") : isDM ? tr("New card") : tr("New card for your pack")}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}>✕</button>
         </div>
 
         <div className="ce">
           <div className="ce-form">
-            <div className="ce-kinds" role="radiogroup" aria-label="Kind of card">
+            <div className="ce-kinds" role="radiogroup" aria-label={tr("Kind of card")}>
               {KIND_ORDER.map((key) => (
                 <button key={key} role="radio" aria-checked={d.kind === key} className={`ce-kind ${d.kind === key ? "on" : ""}`}
                   style={{ ["--k" as string]: KINDS[key].color }} onClick={() => set({ kind: key })} title={KINDS[key].hint}>
@@ -279,29 +280,29 @@ export function CardEditor({ card, mode, seats, mySeat, initialKind, onSave, onD
             </div>
 
             <input autoFocus={!card} className="input input-lg" value={d.title} onChange={(e) => set({ title: e.target.value })}
-              placeholder={d.kind === "spell" ? "Magic missile" : d.kind === "quest" ? "Find the lost shrine" : d.kind === "clue" ? "A torn letter" : "Potion of healing"}
-              style={{ width: "100%", fontWeight: 650, fontSize: 17 }} aria-label="Title" />
+              placeholder={d.kind === "spell" ? tr("Magic missile") : d.kind === "quest" ? tr("Find the lost shrine") : d.kind === "clue" ? tr("A torn letter") : tr("Potion of healing")}
+              style={{ width: "100%", fontWeight: 650, fontSize: 17 }} aria-label={tr("Title")} />
             <input className="input" value={d.tagline} onChange={(e) => set({ tagline: e.target.value })}
-              placeholder={d.kind === "spell" ? "1st-level evocation" : d.kind === "item" ? "Potion · common" : "A short line under the title (optional)"}
-              style={{ width: "100%", marginTop: 8 }} aria-label="Tagline" />
+              placeholder={d.kind === "spell" ? tr("1st-level evocation") : d.kind === "item" ? tr("Potion · common") : tr("A short line under the title (optional)")}
+              style={{ width: "100%", marginTop: 8 }} aria-label={tr("Tagline")} />
             <textarea className="textarea" rows={4} value={d.body} onChange={(e) => set({ body: e.target.value })}
-              placeholder={isDM ? "What the players read on the card." : "What it does, in your own words."} style={{ marginTop: 8 }} aria-label="Description" />
+              placeholder={isDM ? tr("What the players read on the card.") : tr("What it does, in your own words.")} style={{ marginTop: 8 }} aria-label={tr("Description")} />
 
             <div className="ce-sec">
-              <span className="label">Details</span>
-              {isDM && <span className="faint small">🔒 hides a detail from players: a selling price, a curse…</span>}
+              <span className="label">{tr("Details")}</span>
+              {isDM && <span className="faint small">{tr("🔒 hides a detail from players: a selling price, a curse…")}</span>}
             </div>
             {d.fields.map((f, i) => (
               <div key={i} className={`ce-row ${f.secret ? "secret" : ""}`}>
-                <input className="input" value={f.label} onChange={(e) => setField(i, { label: e.target.value })} placeholder="Label" aria-label="Detail label" style={{ width: "38%" }} />
-                <input className="input" value={f.value} onChange={(e) => setField(i, { value: e.target.value })} placeholder="Value" aria-label="Detail value" style={{ flex: 1, minWidth: 0 }} />
+                <input className="input" value={f.label} onChange={(e) => setField(i, { label: e.target.value })} placeholder={tr("Label")} aria-label={tr("Detail label")} style={{ width: "38%" }} />
+                <input className="input" value={f.value} onChange={(e) => setField(i, { value: e.target.value })} placeholder={tr("Value")} aria-label={tr("Detail value")} style={{ flex: 1, minWidth: 0 }} />
                 {isDM && (
                   <button className={`icon-btn ce-lock ${f.secret ? "on" : ""}`} onClick={() => setField(i, { secret: !f.secret })}
-                    title={f.secret ? "Secret: only you see it. Click to show players" : "Players see it. Click to keep it secret"} aria-pressed={f.secret}>
+                    title={f.secret ? tr("Secret: only you see it. Click to show players") : tr("Players see it. Click to keep it secret")} aria-pressed={f.secret}>
                     {f.secret ? "🔒" : "👁"}
                   </button>
                 )}
-                <button className="icon-btn" onClick={() => set({ fields: d.fields.filter((_, j) => j !== i) })} title="Remove this detail" aria-label="Remove">✕</button>
+                <button className="icon-btn" onClick={() => set({ fields: d.fields.filter((_, j) => j !== i) })} title={tr("Remove this detail")} aria-label={tr("Remove")}>✕</button>
               </div>
             ))}
             <div className="ce-add">
@@ -310,28 +311,28 @@ export function CardEditor({ card, mode, seats, mySeat, initialKind, onSave, onD
                   ＋ {label}{isDM && secret ? " 🔒" : ""}
                 </button>
               ))}
-              <button className="chip" onClick={() => set({ fields: [...d.fields, { label: "", value: "", secret: false }] })}>＋ Detail</button>
+              <button className="chip" onClick={() => set({ fields: [...d.fields, { label: "", value: "", secret: false }] })}>{tr("＋ Detail")}</button>
             </div>
 
             {isDM && (
               <>
-                <div className="ce-sec"><span className="label">🔒 DM notes</span><span className="faint small">Only you. Never shown to players.</span></div>
+                <div className="ce-sec"><span className="label">{tr("🔒 DM notes")}</span><span className="faint small">{tr("Only you. Never shown to players.")}</span></div>
                 <textarea className="textarea ce-dm" rows={2} value={d.dm_notes} onChange={(e) => set({ dm_notes: e.target.value })}
-                  placeholder="The shopkeeper pays half. It's cursed: −2 to saves while attuned." />
+                  placeholder={tr("The shopkeeper pays half. It's cursed: −2 to saves while attuned.")} />
 
-                <div className="ce-sec"><span className="label">Where is it?</span></div>
+                <div className="ce-sec"><span className="label">{tr("Where is it?")}</span></div>
                 <div className="ce-where">
                   <button className={`ce-place ${d.location === "dm" ? "on" : ""}`} onClick={() => set({ location: "dm", holder_seat_id: null })}>
-                    <b>🔒 Your deck</b><span>Only you see it</span>
+                    <b>{tr("🔒 Your deck")}</b><span>{tr("Only you see it")}</span>
                   </button>
                   <button className={`ce-place ${d.location === "party" ? "on" : ""}`} onClick={() => set({ location: "party", holder_seat_id: null })}>
-                    <b>👥 Party table</b><span>Every player sees it and can take it</span>
+                    <b>{tr("👥 Party table")}</b><span>{tr("Every player sees it and can take it")}</span>
                   </button>
                   <label className={`ce-place ${d.location === "seat" ? "on" : ""}`}>
-                    <b>🎒 Give to</b>
+                    <b>{tr("🎒 Give to")}</b>
                     <select className="input" value={d.location === "seat" ? d.holder_seat_id ?? "" : ""} disabled={!seats.length}
                       onChange={(e) => set(e.target.value ? { location: "seat", holder_seat_id: e.target.value } : { location: "dm", holder_seat_id: null })}>
-                      <option value="">{seats.length ? "a character…" : "No characters yet"}</option>
+                      <option value="">{seats.length ? tr("a character…") : tr("No characters yet")}</option>
                       {seats.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   </label>
@@ -344,37 +345,37 @@ export function CardEditor({ card, mode, seats, mySeat, initialKind, onSave, onD
             <div className="ce-preview-head">
               {isDM ? (
                 <div className="tabs" style={{ width: "100%" }}>
-                  <button className={`tab ${!asPlayer ? "active" : ""}`} onClick={() => setAsPlayer(false)} style={!asPlayer ? { color: "var(--dm)" } : undefined}>As you see it</button>
-                  <button className={`tab ${asPlayer ? "active" : ""}`} onClick={() => setAsPlayer(true)} style={asPlayer ? { color: "var(--ok)" } : undefined}>As players see it</button>
+                  <button className={`tab ${!asPlayer ? "active" : ""}`} onClick={() => setAsPlayer(false)} style={!asPlayer ? { color: "var(--dm)" } : undefined}>{tr("As you see it")}</button>
+                  <button className={`tab ${asPlayer ? "active" : ""}`} onClick={() => setAsPlayer(true)} style={asPlayer ? { color: "var(--ok)" } : undefined}>{tr("As players see it")}</button>
                 </div>
-              ) : <span className="label">Preview</span>}
+              ) : <span className="label">{tr("Preview")}</span>}
             </div>
             <div className="ce-preview">
               <CardFace card={previewCard} seats={seats} showSecrets={isDM && !asPlayer} dm={isDM && !asPlayer} mySeat={mySeat} onRoll={card ? onRoll : undefined}
                 imageSrc={shownImage ? (shownImage.startsWith("blob:") ? shownImage : mediaUrl(shownImage)) : null} />
             </div>
             {isDM && asPlayer && secretCount > 0 && (
-              <p className="small" style={{ color: "var(--ok)", margin: "8px 2px 0" }}>{secretCount} secret {secretCount === 1 ? "part stays" : "parts stay"} with you.</p>
+              <p className="small" style={{ color: "var(--ok)", margin: "8px 2px 0" }}>{secretCount === 1 ? tr("1 secret part stays with you.") : tr("{0} secret parts stay with you.", secretCount)}</p>
             )}
             <div className="ce-art-btns">
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) setImage(f); e.target.value = ""; }} />
-              <button className="btn btn-sm" onClick={() => fileRef.current?.click()}>🖼 {shownImage ? "Change art" : "Add art"}</button>
-              {shownImage && <button className="btn btn-sm btn-ghost" onClick={() => setImage(image instanceof File && card?.image_path ? null : "clear")}>Remove art</button>}
+              <button className="btn btn-sm" onClick={() => fileRef.current?.click()}>🖼 {shownImage ? tr("Change art") : tr("Add art")}</button>
+              {shownImage && <button className="btn btn-sm btn-ghost" onClick={() => setImage(image instanceof File && card?.image_path ? null : "clear")}>{tr("Remove art")}</button>}
             </div>
           </div>
         </div>
 
         <div className="modal-foot">
           <div style={{ display: "flex", gap: 8 }}>
-            {onDelete && <button className="btn btn-danger" onClick={onDelete} title="Delete (you can undo)">Delete</button>}
-            {onDuplicate && <button className="btn btn-ghost" onClick={onDuplicate} title="Another copy in your deck, e.g. a second potion">Duplicate</button>}
+            {onDelete && <button className="btn btn-danger" onClick={onDelete} title={tr("Delete (you can undo)")}>{tr("Delete")}</button>}
+            {onDuplicate && <button className="btn btn-ghost" onClick={onDuplicate} title={tr("Another copy in your deck, e.g. a second potion")}>{tr("Duplicate")}</button>}
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span className="faint small">{dirty ? "Unsaved changes" : ""}</span>
-            <button className="btn" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" onClick={save} disabled={saving || !d.title.trim()} title="Save (Ctrl+Enter)">
-              {saving ? "Saving…" : card ? "Save" : "Make card"} <span className="kbd">Ctrl ↵</span>
+            <span className="faint small">{dirty ? tr("Unsaved changes") : ""}</span>
+            <button className="btn" onClick={onClose}>{tr("Cancel")}</button>
+            <button className="btn btn-primary" onClick={save} disabled={saving || !d.title.trim()} title={tr("Save (Ctrl+Enter)")}>
+              {saving ? tr("Saving…") : card ? tr("Save") : tr("Make card")} <span className="kbd">{tr("Ctrl ↵")}</span>
             </button>
           </div>
         </div>
@@ -387,22 +388,22 @@ export function CardEditor({ card, mode, seats, mySeat, initialKind, onSave, onD
 
 /** A toast line for a card event, or null when this viewer needn't hear about it. */
 export function cardEventText(ev: CardEvent, seats: Seat[], viewer: { dm: boolean; mySeat?: string | null }): string | null {
-  const by = ev.by_seat_id ? seatName(seats, ev.by_seat_id) : "The DM";
+  const by = ev.by_seat_id ? seatName(seats, ev.by_seat_id) : tr("The DM");
   if (viewer.dm ? !ev.by_seat_id : ev.by_seat_id && ev.by_seat_id === viewer.mySeat) return null; // your own doing
   const t = `“${ev.title}”`;
   const to = ev.to, from = ev.from;
   if (ev.action === "new") {
-    if (viewer.dm) return `${by} made a card · ${t}`;
-    if (to?.location === "party") return `New on the party table · ${t}`;
-    if (to?.location === "seat" && to.seat_id === viewer.mySeat) return `${by} gave you ${t}`;
+    if (viewer.dm) return tr("{0} made a card · {1}", by, t);
+    if (to?.location === "party") return tr("New on the party table · {0}", t);
+    if (to?.location === "seat" && to.seat_id === viewer.mySeat) return tr("{0} gave you {1}", by, t);
     return null;
   }
   if (ev.action === "move" && to) {
-    if (to.location === "seat" && from?.location === "party") return to.seat_id === viewer.mySeat ? `${by} gave you ${t}` : `${seatName(seats, to.seat_id)} took ${t}`;
-    if (to.location === "seat") return to.seat_id === viewer.mySeat ? `${by} gave you ${t}` : `${by} gave ${t} to ${seatName(seats, to.seat_id)}`;
-    if (to.location === "party") return `${by} put ${t} on the party table`;
-    if (to.location === "dm") return viewer.dm ? `${by} handed back ${t}` : from?.seat_id === viewer.mySeat ? `The DM took back ${t}` : `${t} left the table`;
+    if (to.location === "seat" && from?.location === "party") return to.seat_id === viewer.mySeat ? tr("{0} gave you {1}", by, t) : tr("{0} took {1}", seatName(seats, to.seat_id), t);
+    if (to.location === "seat") return to.seat_id === viewer.mySeat ? tr("{0} gave you {1}", by, t) : tr("{0} gave {1} to {2}", by, t, seatName(seats, to.seat_id));
+    if (to.location === "party") return tr("{0} put {1} on the party table", by, t);
+    if (to.location === "dm") return viewer.dm ? tr("{0} handed back {1}", by, t) : from?.seat_id === viewer.mySeat ? tr("The DM took back {0}", t) : tr("{0} left the table", t);
   }
-  if (ev.action === "delete" && !viewer.dm && from?.seat_id === viewer.mySeat) return `${t} is gone from your pack`;
+  if (ev.action === "delete" && !viewer.dm && from?.seat_id === viewer.mySeat) return tr("{0} is gone from your pack", t);
   return null;
 }

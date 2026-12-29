@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import type { Note } from "../lib/types";
 import { Modal, friendlyError, useUI } from "./ui";
+import { tr } from "../lib/i18n";
 
 interface Props {
   campaignId: string;
@@ -28,7 +29,7 @@ export default function NotesEditor({ campaignId, note, onChange, onClose, onDel
     setSaving(true);
     try {
       const updated = await api.updateNote(campaignId, n.id, {
-        title: n.title.trim() || "Untitled note",
+        title: n.title.trim() || tr("Untitled note"),
         body: n.body,
         visibility: n.visibility ?? "hidden",
       });
@@ -36,12 +37,12 @@ export default function NotesEditor({ campaignId, note, onChange, onClose, onDel
       const wasPublic = (note.visibility ?? "hidden") === "public";
       const nowPublic = updated.visibility === "public";
       toast(
-        nowPublic && !wasPublic ? `Shared with players · ${updated.title}` : !nowPublic && wasPublic ? `Hidden from players · ${updated.title}` : `Saved · ${updated.title}`,
+        nowPublic && !wasPublic ? tr("Shared with players · {0}", updated.title) : !nowPublic && wasPublic ? tr("Hidden from players · {0}", updated.title) : tr("Saved · {0}", updated.title),
         { kind: "ok" },
       );
       onClose();
     } catch (err) {
-      toast(friendlyError(err, "Couldn't save the note."), { kind: "error" });
+      toast(friendlyError(err, tr("Couldn't save the note.")), { kind: "error" });
     } finally {
       setSaving(false);
     }
@@ -56,28 +57,28 @@ export default function NotesEditor({ campaignId, note, onChange, onClose, onDel
       >
         <div className="modal-head">
           <input
-            autoFocus={note.title === "New note"}
+            autoFocus={note.title === tr("New note")}
             className="input input-lg"
             value={n.title}
             onChange={(e) => set({ title: e.target.value })}
-            onFocus={(e) => note.title === "New note" && e.target.select()}
-            placeholder="Title"
+            onFocus={(e) => note.title === tr("New note") && e.target.select()}
+            placeholder={tr("Title")}
             style={{ flex: 1, fontWeight: 650, fontSize: 17 }}
           />
-          <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}>✕</button>
         </div>
 
         <div className="tabs" style={{ margin: "12px 0" }}>
-          <button className={`tab ${!isPublic ? "active" : ""}`} onClick={() => set({ visibility: "hidden" })} title="Only you can read this" style={!isPublic ? { color: "var(--dm)" } : undefined}>
-            🔒 DM only
+          <button className={`tab ${!isPublic ? "active" : ""}`} onClick={() => set({ visibility: "hidden" })} title={tr("Only you can read this")} style={!isPublic ? { color: "var(--dm)" } : undefined}>
+            {tr("🔒 DM only")}
           </button>
-          <button className={`tab ${isPublic ? "active" : ""}`} onClick={() => set({ visibility: "public" })} title="Players read this in their Notes tab" style={isPublic ? { color: "var(--ok)" } : undefined}>
-            👁 Player handout
+          <button className={`tab ${isPublic ? "active" : ""}`} onClick={() => set({ visibility: "public" })} title={tr("Players read this in their Notes tab")} style={isPublic ? { color: "var(--ok)" } : undefined}>
+            {tr("👁 Player handout")}
           </button>
         </div>
         {isPublic && (
           <p className="small" style={{ margin: "-4px 0 10px", color: "var(--ok)" }}>
-            Players will see this in their Notes tab as soon as you save.
+            {tr("Players will see this in their Notes tab as soon as you save.")}
           </p>
         )}
 
@@ -86,19 +87,19 @@ export default function NotesEditor({ campaignId, note, onChange, onClose, onDel
           value={n.body}
           onChange={(e) => set({ body: e.target.value })}
           rows={15}
-          placeholder="Write freely — area descriptions, read-aloud text, tactics…"
-          autoFocus={note.title !== "New note"}
+          placeholder={tr("Write freely — area descriptions, read-aloud text, tactics…")}
+          autoFocus={note.title !== tr("New note")}
         />
 
         <div className="modal-foot">
-          <button className="btn btn-danger" onClick={() => { onDelete(note); onClose(); }} title="Delete (you can undo)">
-            Delete
+          <button className="btn btn-danger" onClick={() => { onDelete(note); onClose(); }} title={tr("Delete (you can undo)")}>
+            {tr("Delete")}
           </button>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span className="faint small">{dirty ? "Unsaved changes" : ""}</span>
-            <button className="btn" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" onClick={save} disabled={saving} title="Save (Ctrl+Enter)">
-              {saving ? "Saving…" : "Save"} <span className="kbd">Ctrl ↵</span>
+            <span className="faint small">{dirty ? tr("Unsaved changes") : ""}</span>
+            <button className="btn" onClick={onClose}>{tr("Cancel")}</button>
+            <button className="btn btn-primary" onClick={save} disabled={saving} title={tr("Save (Ctrl+Enter)")}>
+              {saving ? tr("Saving…") : tr("Save")} <span className="kbd">{tr("Ctrl ↵")}</span>
             </button>
           </div>
         </div>

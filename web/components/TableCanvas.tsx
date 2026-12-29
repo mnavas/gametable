@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { mediaUrl } from "../lib/api";
 import { conditionGlyph, hpColor } from "../lib/conditions";
 import type { FogShape, GameMap, Token } from "../lib/types";
+import { tr } from "../lib/i18n";
 import { isTyping } from "./ui";
 
 /** A ping on the map: rings that spread out and fade, with the pinger's name. */
@@ -25,7 +26,30 @@ interface Camera {
   scale: number;
 }
 
-export type CanvasTool = "select" | "reveal" | "cover";
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** "screen" aims the TV, "grid" lines the squares up with the picture. */
+export type CanvasTool = "select" | "reveal" | "cover" | "screen" | "grid";
+
+/** The canvas as a TV: nobody touches it, the DM says where it looks. */
+export interface TvView {
+  mode: "fit" | "area" | "inch";
+  x: number | null;
+  y: number | null;
+  w: number | null;
+  h: number | null;
+  /** CSS pixels in one inch of this screen's glass; null when its size isn't known. */
+  ppi: number | null;
+  grid: boolean;
+  /** Pixels at the top taken by the turn order. */
+  top: number;
+  onRect: (r: Rect) => void;
+}
 
 interface Props {
   map: GameMap | null;
@@ -53,6 +77,18 @@ interface Props {
   onPing?: (x: number, y: number, lead: boolean) => void;
   /** Change `n` to centre the camera on (x, y). */
   focus?: { x: number; y: number; n: number } | null;
+  tv?: TvView;
+  /** What each TV shows, drawn on the DM's map. */
+  frames?: { id: string; name: string; rect: Rect }[];
+  /** The "screen" tool moves a frame of fixed size (true) or draws a new area (false). */
+  aimMoves?: boolean;
+  onAim?: (x: number, y: number, done: boolean) => void;
+  /** A box drawn with the "screen" or "grid" tool. */
+  onBox?: (tool: CanvasTool, box: Rect) => void;
+  /** "grid" tool: squares per side of the box being drawn. */
+  gridCells?: number;
+  /** Filled with a function that says which map point is in the middle of the view. */
+  centerRef?: React.MutableRefObject<(() => { x: number; y: number }) | null>;
 }
 
 const DRAG_THRESHOLD = 4;
@@ -78,6 +114,13 @@ export default function TableCanvas({
   pings = [],
   onPing,
   focus = null,
+  tv,
+  frames = [],
+  aimMoves = false,
+  onAim,
+  onBox,
+  gridCells = 5,
+  centerRef,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fogCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -94,12 +137,12 @@ export default function TableCanvas({
   const lastBoxKey = useRef<string>("null");
 
   // Latest props for event handlers / draw (avoid stale closures).
-  const P = useRef({ map, tokens, isDM, tool, selectedId, isOwn, tokenImage, canMoveToken, activeTokenId, pings });
-  P.current = { map, tokens, isDM, tool, selectedId, isOwn, tokenImage, canMoveToken, activeTokenId, pings };
+  const P = useRef({ map, tokens, isDM, tool, selectedId, isOwn, tokenImage, canMoveToken, activeTokenId, pings, tv, frames, aimMoves, gridCells });
+  P.current = { map, tokens, isDM, tool, selectedId, isOwn, tokenImage, canMoveToken, activeTokenId, pings, tv, frames, aimMoves, gridCells };
   const pressTimer = useRef<number | null>(null);
 
   const drag = useRef<null | {
-    mode: "pan" | "token" | "fog";
+    mode: "pan" | "token" | "fog" | "aim";
     startSX: number;
     startSY: number;
     moved: boolean;
@@ -110,6 +153,10 @@ export default function TableCanvas({
     alt?: boolean;
     pinged?: boolean;
   }>(null);
+  /** Fingers on the canvas; two of them zoom and pan. */
+  const fingers = useRef<Map<number, { sx: number; sy: number }>>(new Map());
+  const pinch = useRef<{ dist: number; sx: number; sy: number } | null>(null);
+  const boxTool = () => P.current.isDM && P.current.tool !== "select" && !(P.current.tool === "screen" && P.current.aimMoves);
 
   // --- Camera ---------------------------------------------------------------
   const cssSize = () => {
@@ -163,8 +210,66 @@ export default function TableCanvas({
     return true;
   }
 
+  // The TV's camera. It glides to where the DM points it, and reports what it shows.
+  const glide = useRef(0);
+  function aimTv(jump = false) {
+    const t = P.current.tv;
+    const { w: W, h: H } = cssSize();
+    const ms = mapSize();
+    const m = P.current.map;
+    if (!t || !m || !W || !H || !ms.w || !ms.h) return;
+    let scale: number;
+    let top = t.top;
+    const seen = revealedBox();
+    let mid = seen ? { x: seen.x + seen.w / 2, y: seen.y + seen.h / 2 } : { x: ms.w / 2, y: ms.h / 2 };
+    if (t.mode === "inch" && t.ppi) {
+      scale = t.ppi / (m.grid_size || 70);
+      top = 0; // miniatures stand on the glass: the turn order must not push the map
+      if (t.x != null && t.y != null) mid = { x: t.x, y: t.y };
+    } else {
+      let box = seen ?? { x: 0, y: 0, w: ms.w, h: ms.h };
+      if (t.mode === "area" && t.x != null && t.y != null && t.w && t.h) {
+        box = { x: t.x - t.w / 2, y: t.y - t.h / 2, w: t.w, h: t.h };
+        mid = { x: t.x, y: t.y };
+      }
+      const pad = t.mode === "area" ? 1 : 0.94;
+      scale = Math.min((W * pad) / box.w, ((H - top) * pad) / box.h);
+      if (t.mode !== "area") scale = Math.min(scale, Math.min(W, H) / 6 / (m.grid_size || 70)); // one small room isn't blown up
+    }
+    const c = camRef.current;
+    const to = { scale, panX: W / 2 - mid.x * scale, panY: top + (H - top) / 2 - mid.y * scale };
+    const from = { ...c, mx: (W / 2 - c.panX) / c.scale, my: (H / 2 - c.panY) / c.scale };
+    const end = { mx: (W / 2 - to.panX) / scale, my: (H / 2 - to.panY) / scale };
+    cancelAnimationFrame(glide.current);
+    const t0 = performance.now();
+    const ms_ = jump || fittedFor.current !== m.id ? 0 : 650;
+    fittedFor.current = m.id;
+    const stepTo = () => {
+      const k = ms_ ? Math.min(1, (performance.now() - t0) / ms_) : 1;
+      const e = 1 - (1 - k) ** 3;
+      const s = Math.exp(Math.log(from.scale) * (1 - e) + Math.log(scale) * e);
+      const mx = from.mx + (end.mx - from.mx) * e;
+      const my = from.my + (end.my - from.my) * e;
+      camRef.current = { scale: s, panX: W / 2 - mx * s, panY: H / 2 - my * s };
+      draw();
+      if (k < 1) glide.current = requestAnimationFrame(stepTo);
+      else t.onRect({ x: -to.panX / scale, y: -to.panY / scale, w: W / scale, h: H / scale });
+    };
+    stepTo();
+  }
+  useEffect(() => {
+    if (tv && mapImgRef.current) aimTv();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tv?.mode, tv?.x, tv?.y, tv?.w, tv?.h, tv?.ppi, tv?.top, map?.grid_size, map?.fog]);
+  useEffect(() => () => cancelAnimationFrame(glide.current), []);
+
   /** Fit once per map (when it first loads), then leave the camera to the user. */
   function fitIfNew() {
+    if (P.current.tv) {
+      if (mapImgRef.current) aimTv(true);
+      else draw();
+      return;
+    }
     const id = P.current.map?.id ?? null;
     if (id && mapImgRef.current && fittedFor.current !== id && fit()) fittedFor.current = id;
     else draw();
@@ -214,12 +319,18 @@ export default function TableCanvas({
     let img = cache.get(url);
     if (!img) {
       img = new Image();
-        img.onload = () => draw();
+      img.onload = () => draw();
       img.src = url;
       cache.set(url, img);
     }
     return img;
   }
+
+  if (centerRef)
+    centerRef.current = () => {
+      const { w, h } = cssSize();
+      return toWorld(w / 2, h / 2);
+    };
 
   // --- Coordinate helpers ---------------------------------------------------
   const toWorld = (sx: number, sy: number) => {
@@ -271,16 +382,17 @@ export default function TableCanvas({
     }
 
     // Grid
-    if (map && map.grid_type === "square" && map.grid_size > 0 && mapW && mapH) {
+    if (map && map.grid_type === "square" && map.grid_size > 0 && mapW && mapH && (P.current.tv?.grid ?? true)) {
       ctx.strokeStyle = map.grid_color || "#000000";
-      ctx.globalAlpha = 0.25;
-      ctx.lineWidth = 1 / c.scale;
+      ctx.globalAlpha = P.current.tool === "grid" ? 0.8 : P.current.tv ? 0.4 : 0.25;
+      ctx.lineWidth = (P.current.tv ? 1.5 : 1) / c.scale;
       ctx.beginPath();
-      for (let x = map.grid_offset_x; x <= mapW; x += map.grid_size) {
+      const first = (off: number) => ((off % map.grid_size) + map.grid_size) % map.grid_size;
+      for (let x = first(map.grid_offset_x); x <= mapW; x += map.grid_size) {
         ctx.moveTo(x, 0);
         ctx.lineTo(x, mapH);
       }
-      for (let y = map.grid_offset_y; y <= mapH; y += map.grid_size) {
+      for (let y = first(map.grid_offset_y); y <= mapH; y += map.grid_size) {
         ctx.moveTo(0, y);
         ctx.lineTo(mapW, y);
       }
@@ -412,6 +524,30 @@ export default function TableCanvas({
     // Fog, composited from its own layer so revealed holes never erase the map.
     drawFog(ctx, mapW, mapH, dpr);
 
+    // What each TV shows.
+    for (const f of P.current.frames) {
+      const x = f.rect.x * c.scale + c.panX, y = f.rect.y * c.scale + c.panY;
+      const w = f.rect.w * c.scale, h = f.rect.h * c.scale;
+      const on = P.current.tool === "screen";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.strokeStyle = on ? "#38bdf8" : "rgba(56,189,248,.6)";
+      ctx.lineWidth = on ? 3 : 1.5;
+      ctx.setLineDash(on ? [] : [8, 6]);
+      ctx.strokeRect(x, y, w, h);
+      ctx.setLineDash([]);
+      const text = `📺 ${f.name}`;
+      ctx.font = "600 12px system-ui, \"Noto Color Emoji\"";
+      const tw = ctx.measureText(text).width;
+      const lx = Math.max(6, x), ly = Math.max(6, y - 24);
+      ctx.fillStyle = on ? "#0c4a6e" : "rgba(12,74,110,.75)";
+      roundRect(ctx, lx, ly, tw + 16, 21, 6);
+      ctx.fill();
+      ctx.fillStyle = "#e0f2fe";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, lx + 8, ly + 11);
+    }
+
     // Name label for the hovered / selected token (drawn above fog for the DM).
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const labelFor = tokens.find((t) => t.id === (drag.current?.token?.id ?? hoverRef.current ?? selectedId));
@@ -420,7 +556,7 @@ export default function TableCanvas({
       const sx = labelFor.x * c.scale + c.panX;
       const sy = labelFor.y * c.scale + c.panY + r + (labelFor.hp != null && labelFor.hp_max ? 14 : 8);
       ctx.font = "600 12px system-ui";
-      const text = labelFor.label + (isDM && labelFor.hidden_from_players ? "  · hidden" : "");
+      const text = labelFor.label + (isDM && labelFor.hidden_from_players ? `  · ${tr("hidden")}` : "");
       const tw = ctx.measureText(text).width;
       ctx.fillStyle = "rgba(18,18,24,.9)";
       roundRect(ctx, sx - tw / 2 - 8, sy, tw + 16, 22, 11);
@@ -536,8 +672,21 @@ export default function TableCanvas({
       const y = Math.min(w0.y, d.fogCur.y);
       const w = Math.abs(d.fogCur.x - w0.x);
       const h = Math.abs(d.fogCur.y - w0.y);
-      const reveal = P.current.tool === "reveal";
-      if (reveal) {
+      const { tool, gridCells } = P.current;
+      const reveal = tool === "reveal";
+      if (tool === "screen" || tool === "grid") {
+        f.strokeStyle = "#38bdf8";
+        f.lineWidth = 2 / c.scale;
+        f.beginPath();
+        f.rect(x, y, w, h);
+        for (let i = 1; tool === "grid" && i < gridCells; i++) {
+          f.moveTo(x + (w * i) / gridCells, y);
+          f.lineTo(x + (w * i) / gridCells, y + h);
+          f.moveTo(x, y + (h * i) / gridCells);
+          f.lineTo(x + w, y + (h * i) / gridCells);
+        }
+        f.stroke();
+      } else if (reveal) {
         f.globalCompositeOperation = "destination-out";
         f.fillStyle = "rgba(0,0,0,.6)";
         f.fillRect(x, y, w, h);
@@ -546,11 +695,13 @@ export default function TableCanvas({
         f.fillStyle = "rgba(8,8,14,.6)";
         f.fillRect(x, y, w, h);
       }
-      f.strokeStyle = reveal ? "#6ee7a8" : "#f0c060";
-      f.lineWidth = 2 / c.scale;
-      f.setLineDash([6 / c.scale, 4 / c.scale]);
-      f.strokeRect(x, y, w, h);
-      f.setLineDash([]);
+      if (tool === "reveal" || tool === "cover") {
+        f.strokeStyle = reveal ? "#6ee7a8" : "#f0c060";
+        f.lineWidth = 2 / c.scale;
+        f.setLineDash([6 / c.scale, 4 / c.scale]);
+        f.strokeRect(x, y, w, h);
+        f.setLineDash([]);
+      }
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -561,7 +712,7 @@ export default function TableCanvas({
   useEffect(() => {
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tokens, map, isDM, tool, selectedId]);
+  }, [tokens, map, isDM, tool, selectedId, frames]);
 
   // Resize to container (HiDPI aware).
   useEffect(() => {
@@ -584,7 +735,7 @@ export default function TableCanvas({
 
   // Player view: when the DM reveals more, re-frame — unless the player has moved the camera.
   useEffect(() => {
-    if (isDM || !map || fittedFor.current !== map.id) return;
+    if (isDM || tv || !map || fittedFor.current !== map.id) return;
     const key = JSON.stringify(revealedBox());
     if (key !== lastBoxKey.current && !userMoved.current) fit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -593,7 +744,7 @@ export default function TableCanvas({
   // Zoom keys: + / - / 0 (fit).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (P.current.tv || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "+" || e.key === "=") zoomCenter(1.2);
       else if (e.key === "-" || e.key === "_") zoomCenter(1 / 1.2);
       else if (e.key === "0") void fit();
@@ -616,11 +767,33 @@ export default function TableCanvas({
   }
 
   function onPointerDown(e: React.PointerEvent) {
+    if (tv) return;
     if (e.button !== 0 && e.button !== 1) return;
     canvasRef.current?.setPointerCapture(e.pointerId);
     const { sx, sy } = localCoords(e);
+    if (e.pointerType === "touch") {
+      fingers.current.set(e.pointerId, { sx, sy });
+      if (fingers.current.size === 2) {
+        const [a, b] = [...fingers.current.values()];
+        pinch.current = { dist: Math.hypot(a.sx - b.sx, a.sy - b.sy), sx: (a.sx + b.sx) / 2, sy: (a.sy + b.sy) / 2 };
+        drag.current = null; // whatever the first finger had started
+        clearPress();
+        draw();
+      }
+      if (pinch.current) return;
+    }
     const hit = hitToken(sx, sy);
-    const fogTool = P.current.isDM && P.current.tool !== "select" && e.button === 0;
+    const fogTool = boxTool() && e.button === 0;
+    if (P.current.isDM && P.current.tool === "screen" && P.current.aimMoves && e.button === 0) {
+      // Grab the frame where you touch it, or bring its middle here.
+      const w = toWorld(sx, sy);
+      const r = P.current.frames[0]?.rect;
+      const inside = r && w.x > r.x && w.x < r.x + r.w && w.y > r.y && w.y < r.y + r.h;
+      drag.current = { mode: "aim", startSX: sx, startSY: sy, moved: false,
+        grabDX: inside ? w.x - (r.x + r.w / 2) : 0, grabDY: inside ? w.y - (r.y + r.h / 2) : 0 };
+      if (!inside) onAim?.(w.x, w.y, false);
+      return;
+    }
     clearPress();
     if (onPing && !fogTool && e.button === 0) {
       // Long press (phones, or anyone): ping where the finger is.
@@ -655,9 +828,27 @@ export default function TableCanvas({
     pressTimer.current = null;
   }
 
+  function liftFinger(id: number) {
+    fingers.current.delete(id);
+    // The finger left behind after a pinch must not start dragging: it ends when all are up.
+    if (fingers.current.size === 0) pinch.current = null;
+  }
+
   function onPointerMove(e: React.PointerEvent) {
     const d = drag.current;
     const { sx, sy } = localCoords(e);
+    if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { sx, sy });
+    if (pinch.current) {
+      const [a, b] = [...fingers.current.values()];
+      if (!a || !b) return;
+      const now = { dist: Math.hypot(a.sx - b.sx, a.sy - b.sy), sx: (a.sx + b.sx) / 2, sy: (a.sy + b.sy) / 2 };
+      const was = pinch.current;
+      pinch.current = now;
+      camRef.current.panX += now.sx - was.sx;
+      camRef.current.panY += now.sy - was.sy;
+      zoomAt(now.sx, now.sy, now.dist / (was.dist || 1));
+      return;
+    }
     if (!d) {
       // Hover feedback.
       const hit = hitToken(sx, sy);
@@ -699,6 +890,9 @@ export default function TableCanvas({
     } else if (d.mode === "fog") {
       d.fogCur = toWorld(sx, sy);
       draw();
+    } else if (d.mode === "aim") {
+      const w = toWorld(sx, sy);
+      onAim?.(w.x - (d.grabDX ?? 0), w.y - (d.grabDY ?? 0), false);
     }
   }
 
@@ -706,8 +900,14 @@ export default function TableCanvas({
     const d = drag.current;
     drag.current = null;
     clearPress();
+    liftFinger(e.pointerId);
     if (!d) return;
     const { sx, sy } = localCoords(e);
+    if (d.mode === "aim") {
+      const w = toWorld(sx, sy);
+      onAim?.(w.x - (d.grabDX ?? 0), w.y - (d.grabDY ?? 0), true);
+      return;
+    }
     if (d.pinged) {
       draw();
       return;
@@ -726,8 +926,10 @@ export default function TableCanvas({
     } else if (d.mode === "fog" && d.moved) {
       const w0 = toWorld(d.startSX, d.startSY);
       const w1 = toWorld(sx, sy);
-      const op = P.current.tool === "reveal" ? "reveal" : "hide";
-      onFogRect?.(op, Math.min(w0.x, w1.x), Math.min(w0.y, w1.y), Math.abs(w1.x - w0.x), Math.abs(w1.y - w0.y));
+      const box = { x: Math.min(w0.x, w1.x), y: Math.min(w0.y, w1.y), w: Math.abs(w1.x - w0.x), h: Math.abs(w1.y - w0.y) };
+      const tool = P.current.tool;
+      if (tool === "reveal" || tool === "cover") onFogRect?.(tool === "reveal" ? "reveal" : "hide", box.x, box.y, box.w, box.h);
+      else onBox?.(tool, box);
     } else if (d.mode === "pan" && !d.moved) {
       onBackgroundClick?.();
     }
@@ -736,6 +938,7 @@ export default function TableCanvas({
   }
 
   function onWheel(e: React.WheelEvent) {
+    if (tv) return;
     const { sx, sy } = localCoords(e);
     zoomAt(sx, sy, e.deltaY < 0 ? 1.12 : 1 / 1.12);
   }
@@ -774,8 +977,9 @@ export default function TableCanvas({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => {
+        onPointerCancel={(e) => {
           clearPress();
+          liftFinger(e.pointerId);
           drag.current = null;
         }}
         onPointerLeave={() => {
@@ -786,23 +990,23 @@ export default function TableCanvas({
         }}
         onWheel={onWheel}
         onContextMenu={(e) => e.preventDefault()}
-        style={{ width: "100%", height: "100%", display: "block", touchAction: "none" }}
+        style={{ width: "100%", height: "100%", display: "block", touchAction: "none", cursor: tv ? "none" : undefined }}
       />
       {dragOver && (
         <div style={{ position: "absolute", inset: 8, border: "2px dashed var(--accent)", borderRadius: 14, background: "rgba(99,102,241,.08)", pointerEvents: "none" }} />
       )}
       {mapLoading && (
         <div className="floating small" style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", padding: "8px 14px" }}>
-          Loading map…
+          {tr("Loading map…")}
         </div>
       )}
-      {map && (
+      {map && !tv && (
         <div className="floating" style={{ position: "absolute", right: 12, bottom: 12, display: "flex", alignItems: "center", gap: 2, padding: 3 }}>
-          <button className="icon-btn" title="Zoom out (−)" onClick={() => zoomCenter(1 / 1.2)}>−</button>
-          <button className="btn btn-ghost btn-sm" title={isDM ? "Fit map to screen (0)" : "Fit the explored area to screen (0)"} onClick={() => fit()} style={{ minWidth: 54 }}>
+          <button className="icon-btn" title={tr("Zoom out (−)")} onClick={() => zoomCenter(1 / 1.2)}>−</button>
+          <button className="btn btn-ghost btn-sm" title={isDM ? tr("Fit map to screen (0)") : tr("Fit the explored area to screen (0)")} onClick={() => fit()} style={{ minWidth: 54 }}>
             {zoomPct}%
           </button>
-          <button className="icon-btn" title="Zoom in (+)" onClick={() => zoomCenter(1.2)}>+</button>
+          <button className="icon-btn" title={tr("Zoom in (+)")} onClick={() => zoomCenter(1.2)}>+</button>
         </div>
       )}
     </div>

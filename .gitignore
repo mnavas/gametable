@@ -7,6 +7,9 @@ versioning/
 !.env.example
 secrets/
 
+# Copies made by ./gametable backup
+backups/
+
 # Python
 __pycache__/
 *.py[cod]

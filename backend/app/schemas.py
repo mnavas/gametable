@@ -567,9 +567,12 @@ class ScreenSettings(BaseModel):
 
 
 class ScreenView(BaseModel):
-    mode: str = Field(default="fit", pattern="^(fit|inch)$")
-    x: Coord | None = None
+    # fit: everything explored · area: a box the DM drew · inch: true size, for miniatures
+    mode: str = Field(default="fit", pattern="^(fit|area|inch)$")
+    x: Coord | None = None  # the middle of what it shows (area, inch)
     y: Coord | None = None
+    w: float | None = Field(default=None, gt=0, le=1e6, allow_inf_nan=False)
+    h: float | None = Field(default=None, gt=0, le=1e6, allow_inf_nan=False)
     blank: bool = False
     calibrate: bool = False
 

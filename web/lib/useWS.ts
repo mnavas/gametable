@@ -24,6 +24,11 @@ export function playerSocketUrl(shareToken: string, claimToken?: string | null):
 
 export type WSStatus = "connecting" | "open" | "closed";
 
+/** A TV's channel: ws/screen?secret=.. */
+export function screenSocketUrl(secret: string): string {
+  return `${wsBase()}/ws/screen?secret=${encodeURIComponent(secret)}`;
+}
+
 export function useWS(url: string | null, onMessage: (msg: WSMessage) => void) {
   const wsRef = useRef<WebSocket | null>(null);
   const handlerRef = useRef(onMessage);

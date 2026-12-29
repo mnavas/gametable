@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { API_URL, api, getToken, mediaUrl } from "../lib/api";
 import type { Creature } from "../lib/types";
 import { Modal, friendlyError, useUI } from "./ui";
+import { tr } from "../lib/i18n";
 
 interface Props {
   creature: Creature;
@@ -31,8 +32,8 @@ function AuthImage({ path, alt }: { path: string; alt: string }) {
       if (revoked) URL.revokeObjectURL(revoked);
     };
   }, [path]);
-  // eslint-disable-next-line @next/next/no-img-element
-  return url ? <img src={url} alt={alt} style={thumb} /> : <div style={thumbEmpty}>loading…</div>;
+   
+  return url ? <img src={url} alt={alt} style={thumb} /> : <div style={thumbEmpty}>{tr("loading…")}</div>;
 }
 
 function ImageSlot({
@@ -66,7 +67,7 @@ function ImageSlot({
     <label
       className={`dropzone ${over ? "over" : ""}`}
       style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: 10, borderWidth: 1, flex: 1 }}
-      title={`${hint} — click or drop an image`}
+      title={tr("{0} — click or drop an image", hint)}
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
@@ -80,16 +81,16 @@ function ImageSlot({
     >
       <span style={{ fontSize: 12, fontWeight: 600, color: protectedAsset ? "var(--dm)" : "var(--text)" }}>{label}</span>
       {busy ? (
-        <div style={{ ...thumbEmpty, ...shape }}>Uploading…</div>
+        <div style={{ ...thumbEmpty, ...shape }}>{tr("Uploading…")}</div>
       ) : path ? (
         protectedAsset ? (
           <AuthImage path={path} alt={label} />
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
+           
           <img src={mediaUrl(path) ?? ""} alt={label} style={{ ...thumb, ...shape }} />
         )
       ) : (
-        <div style={{ ...thumbEmpty, ...shape }}>＋ Add</div>
+        <div style={{ ...thumbEmpty, ...shape }}>{tr("＋ Add")}</div>
       )}
       <span className="faint" style={{ fontSize: 11, textAlign: "center" }}>{hint}</span>
       <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} />
@@ -98,9 +99,9 @@ function ImageSlot({
 }
 
 const VIS = [
-  { v: "hidden", icon: "🔒", title: "DM only", text: "Players can't click it for info." },
-  { v: "campaign_public", icon: "👁", title: "Players", text: "Players see the public part when they click the token." },
-  { v: "server_shared", icon: "📚", title: "Bestiary", text: "Also shared (public part only) with other DMs on this server." },
+  { v: "hidden", icon: "🔒", title: tr("DM only"), text: tr("Players can't click it for info.") },
+  { v: "campaign_public", icon: "👁", title: tr("Players"), text: tr("Players see the public part when they click the token.") },
+  { v: "server_shared", icon: "📚", title: tr("Bestiary"), text: tr("Also shared (public part only) with other DMs on this server.") },
 ];
 
 export default function CreatureEditor({ creature, onChange, onClose, onDelete }: Props) {
@@ -119,7 +120,7 @@ export default function CreatureEditor({ creature, onChange, onClose, onDelete }
 
   const save = async () => {
     if (!c.name.trim()) {
-      toast("Give the creature a name first.", { kind: "error" });
+      toast(tr("Give the creature a name first."), { kind: "error" });
       return;
     }
     setSaving(true);
@@ -132,10 +133,10 @@ export default function CreatureEditor({ creature, onChange, onClose, onDelete }
         hidden_stats: c.hidden_stats,
       });
       onChange(updated);
-      toast(`Saved · ${updated.name}`, { kind: "ok" });
+      toast(tr("Saved · {0}", updated.name), { kind: "ok" });
       onClose();
     } catch (err) {
-      toast(friendlyError(err, "Couldn't save the creature."), { kind: "error" });
+      toast(friendlyError(err, tr("Couldn't save the creature.")), { kind: "error" });
     } finally {
       setSaving(false);
     }
@@ -148,17 +149,17 @@ export default function CreatureEditor({ creature, onChange, onClose, onDelete }
       const key = `${kind}_image_path` as const;
       setC((prev) => ({ ...prev, [key]: updated[key] }));
       onChange({ ...creature, [key]: updated[key] });
-      toast(`${kind === "token" ? "Token art" : kind === "display" ? "Portrait" : "Secret image"} updated`, { kind: "ok" });
+      toast(tr("{0} updated", kind === "token" ? tr("Token art") : kind === "display" ? tr("Portrait") : tr("Secret image")), { kind: "ok" });
     } catch (err) {
-      toast(friendlyError(err, "Upload failed."), { kind: "error" });
+      toast(friendlyError(err, tr("Upload failed.")), { kind: "error" });
     }
   };
 
   const remove = async () => {
     const ok = await confirm({
-      title: `Delete ${creature.name}?`,
-      body: "Its stats and images are removed for good. Tokens already on a map stay as plain discs.",
-      confirmLabel: "Delete creature",
+      title: tr("Delete {0}?", creature.name),
+      body: tr("Its stats and images are removed for good. Tokens already on a map stay as plain discs."),
+      confirmLabel: tr("Delete creature"),
       danger: true,
     });
     if (ok) {
@@ -175,20 +176,20 @@ export default function CreatureEditor({ creature, onChange, onClose, onDelete }
         }}
       >
         <div className="modal-head">
-          <h2>Edit creature</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+          <h2>{tr("Edit creature")}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}>✕</button>
         </div>
 
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <input autoFocus className="input input-lg" value={c.name} onChange={(e) => set({ name: e.target.value })} placeholder="Name" style={{ flex: 1, fontWeight: 600 }} />
-          <select className="select" value={c.type} onChange={(e) => set({ type: e.target.value })} title="Player characters can be claimed by players from the table link">
-            <option value="creature">Creature</option>
-            <option value="npc">NPC</option>
-            <option value="player">Player character</option>
+          <input autoFocus className="input input-lg" value={c.name} onChange={(e) => set({ name: e.target.value })} placeholder={tr("Name")} style={{ flex: 1, fontWeight: 600 }} />
+          <select className="select" value={c.type} onChange={(e) => set({ type: e.target.value })} title={tr("Player characters can be claimed by players from the table link")}>
+            <option value="creature">{tr("Creature")}</option>
+            <option value="npc">{tr("NPC")}</option>
+            <option value="player">{tr("Player character")}</option>
           </select>
         </div>
 
-        <span className="field-label">Who can see it</span>
+        <span className="field-label">{tr("Who can see it")}</span>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
           {VIS.map((o) => {
             const on = (c.visibility ?? "hidden") === o.v;
@@ -201,26 +202,26 @@ export default function CreatureEditor({ creature, onChange, onClose, onDelete }
           })}
         </div>
 
-        <span className="field-label">Images</span>
+        <span className="field-label">{tr("Images")}</span>
         <div style={{ display: "flex", gap: 8 }}>
-          <ImageSlot label="Token" hint="Round disc on the map" round path={c.token_image_path} onUpload={(f) => upload("token", f)} />
-          <ImageSlot label="Portrait" hint="Shown when players click" path={c.display_image_path} onUpload={(f) => upload("display", f)} />
-          <ImageSlot label="🔒 Secret image" hint="Only you ever see it" path={c.hidden_image_path} protectedAsset onUpload={(f) => upload("hidden", f)} />
+          <ImageSlot label={tr("Token")} hint={tr("Round disc on the map")} round path={c.token_image_path} onUpload={(f) => upload("token", f)} />
+          <ImageSlot label={tr("Portrait")} hint={tr("Shown when players click")} path={c.display_image_path} onUpload={(f) => upload("display", f)} />
+          <ImageSlot label={tr("🔒 Secret image")} hint={tr("Only you ever see it")} path={c.hidden_image_path} protectedAsset onUpload={(f) => upload("hidden", f)} />
         </div>
 
-        <label className="field-label" htmlFor="pub">Public stats — what players see when they click</label>
-        <textarea id="pub" className="textarea" value={c.public_stats} onChange={(e) => set({ public_stats: e.target.value })} rows={3} placeholder="AC 13 · A hulking shape in rusted mail…" />
+        <label className="field-label" htmlFor="pub">{tr("Public stats — what players see when they click")}</label>
+        <textarea id="pub" className="textarea" value={c.public_stats} onChange={(e) => set({ public_stats: e.target.value })} rows={3} placeholder={tr("AC 13 · A hulking shape in rusted mail…")} />
 
-        <label className="field-label" htmlFor="sec" style={{ color: "var(--dm)" }}>🔒 Secret notes — only you</label>
-        <textarea id="sec" className="textarea" value={c.hidden_stats ?? ""} onChange={(e) => set({ hidden_stats: e.target.value })} rows={4} placeholder="HP 27 · Tactics, weaknesses, true identity…" style={{ borderColor: "rgba(240,192,96,.3)" }} />
+        <label className="field-label" htmlFor="sec" style={{ color: "var(--dm)" }}>{tr("🔒 Secret notes — only you")}</label>
+        <textarea id="sec" className="textarea" value={c.hidden_stats ?? ""} onChange={(e) => set({ hidden_stats: e.target.value })} rows={4} placeholder={tr("HP 27 · Tactics, weaknesses, true identity…")} style={{ borderColor: "rgba(240,192,96,.3)" }} />
 
         <div className="modal-foot">
-          <button className="btn btn-danger" onClick={remove}>Delete</button>
+          <button className="btn btn-danger" onClick={remove}>{tr("Delete")}</button>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span className="faint small">{dirty ? "Unsaved changes" : ""}</span>
-            <button className="btn" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary" onClick={save} disabled={saving} title="Save (Ctrl+Enter)">
-              {saving ? "Saving…" : "Save"} <span className="kbd">Ctrl ↵</span>
+            <span className="faint small">{dirty ? tr("Unsaved changes") : ""}</span>
+            <button className="btn" onClick={onClose}>{tr("Cancel")}</button>
+            <button className="btn btn-primary" onClick={save} disabled={saving} title={tr("Save (Ctrl+Enter)")}>
+              {saving ? tr("Saving…") : tr("Save")} <span className="kbd">{tr("Ctrl ↵")}</span>
             </button>
           </div>
         </div>
