@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2 — 2026-12-29 · Security
+
+**Update now**: `./gametable update`. Your campaigns stay.
+
+- **Anyone who could open the web page could run commands on its server**, without signing in
+  ([GHSA-9qr9-h5gf-34mp](https://github.com/advisories/GHSA-9qr9-h5gf-34mp), in the Next.js version
+  GameTable used). Next.js and React are now current, with no known holes.
+
 ## 0.4.1 — 2026-12-29 · Security
 
 **Update now**: `./gametable update`, or `git pull && docker compose up -d --build`. Your campaigns stay.
