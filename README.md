@@ -34,6 +34,8 @@ native FastAPI WebSockets; hidden-vs-public content enforced in the API serializ
 2. [Download the ZIP](https://github.com/mnavas/gametable/archive/refs/heads/main.zip), right-click it, choose **Extract All**, and put the folder where it can stay.
 3. Double-click **install.bat**. If Windows says it protected your PC, click **More info**, then **Run anyway**.
 
+**After that, on Windows:** open the folder, click its address bar, type `cmd` and press Enter. In the window that opens, type `gametable start` (it prints the address to open), `gametable stop` or `gametable update`. After restarting the computer, open Docker Desktop and type `gametable start` again.
+
 **Mac**
 
 Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once. Then in Terminal:

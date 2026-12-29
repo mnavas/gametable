@@ -444,7 +444,8 @@ cd gametable
 ./gametable install</code><button type='button' data-copied='Copied'>Copy</button></span></li>
       </ol></div>
     </div>
-    <p class="os-note">Runs on any computer that runs Docker Desktop, on Windows 10 or 11 and on Intel and Apple Silicon Macs; 8 GB of memory is comfortable. The first time downloads a few GB. After that, in the same folder: <code>gametable start</code>, <code>stop</code> and <code>update</code> (Mac and Linux: <code>./gametable start</code>). It opens at <b>http://localhost:3000</b>; the first account becomes the administrator.</p>
+    <p class="os-note">Runs on any computer that runs Docker Desktop, on Windows 10 or 11 and on Intel and Apple Silicon Macs; 8 GB of memory is comfortable. The first time downloads a few GB. After that, on a Mac or Linux, in the same folder: <code>./gametable start</code>, <code>stop</code> and <code>update</code>. It opens at <b>http://localhost:3000</b>; the first account becomes the administrator.</p>
+    <p class="os-note"><b>After that, on Windows:</b> open the folder, click its address bar, type <code>cmd</code> and press Enter. In the window that opens, type <code>gametable start</code> (it prints the address to open), <code>gametable stop</code> or <code>gametable update</code>. After restarting the computer, open Docker Desktop and type <code>gametable start</code> again.</p>
     <script>document.querySelectorAll('.os-cmd button').forEach(b=>b.addEventListener('click',()=>navigator.clipboard.writeText(b.previousElementSibling.textContent).then(()=>{const t=b.textContent;b.textContent=b.dataset.copied;setTimeout(()=>b.textContent=t,1600)})))</script>
 
     <p style="margin-top:2rem;color:var(--gray-600);font-size:0.875rem;">
