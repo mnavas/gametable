@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.0 — 2026-12-29 · Looking after the server
+
+For whoever runs a GameTable that several DMs share. Your campaigns stay.
+
+**How to update.** From 0.5.0, `./gametable update`. From 0.4.1 or older, follow the steps in 0.5.0 below.
+
+- **DMs and space**, in Your house: how full the computer is, each DM's last visit and size, and for each campaign
+  when it was last played and opened. Order by longest away or most space.
+- **A limit for each DM**: 2 GB unless you change it, for everybody or for one. Whoever is already over it keeps
+  everything, and can't add pictures until there is room. The person who runs the house has no limit.
+- **Save a copy** of a campaign nobody uses, then **Remove** it. Its DM is told the next time they come.
+- DMs see what each campaign takes, and how much room is left when they pass half.
+- With less than 1 GB free, GameTable stops taking pictures: a full disk would stop the database, and every game.
+
+### Fixed
+- **Deleting a map, a handout or a creature, or changing a picture, left the file on the disk for good.** Now it goes.
+  Old ones are counted in Your house, with a button to clean them up.
+- An import could write the same picture thousands of times, and a failed import left its pictures behind.
+
 ## 0.5.0 — 2026-12-29 · The table is the TV
 
 For playing in the same room: at home, or in a tavern with many tables. In English and Spanish.

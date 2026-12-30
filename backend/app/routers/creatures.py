@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import storage
+from .. import space, storage
 from ..database import get_db
 from ..deps import get_owned_campaign, get_owned_creature
 from ..models import Campaign, Creature
@@ -52,8 +52,11 @@ def update_creature(
 
 @router.delete("/creatures/{creature_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_creature(creature: Creature = Depends(get_owned_creature), db: Session = Depends(get_db)):
+    cid, pictures = creature.campaign_id, (creature.token_image_path, creature.display_image_path, creature.hidden_image_path)
     db.delete(creature)
     db.commit()
+    for p in pictures:
+        space.forget(db, cid, p)
 
 
 # --- Images -----------------------------------------------------------------
@@ -62,8 +65,9 @@ def delete_creature(creature: Creature = Depends(get_owned_creature), db: Sessio
 def set_token_image(
     file: UploadFile = File(...), creature: Creature = Depends(get_owned_creature), db: Session = Depends(get_db)
 ):
-    creature.token_image_path = storage.save_public(file, creature.campaign_id)
+    before, creature.token_image_path = creature.token_image_path, storage.save_public(db, file, creature.campaign_id)
     db.commit()
+    space.forget(db, creature.campaign_id, before)
     db.refresh(creature)
     return creature
 
@@ -73,8 +77,9 @@ def set_display_image(
     file: UploadFile = File(...), creature: Creature = Depends(get_owned_creature), db: Session = Depends(get_db)
 ):
     # Public — shown to players on click.
-    creature.display_image_path = storage.save_public(file, creature.campaign_id)
+    before, creature.display_image_path = creature.display_image_path, storage.save_public(db, file, creature.campaign_id)
     db.commit()
+    space.forget(db, creature.campaign_id, before)
     db.refresh(creature)
     return creature
 
@@ -84,7 +89,8 @@ def set_hidden_image(
     file: UploadFile = File(...), creature: Creature = Depends(get_owned_creature), db: Session = Depends(get_db)
 ):
     # DM-only — stored in the protected bucket, never a public URL.
-    creature.hidden_image_path = storage.save_protected(file, creature.campaign_id)
+    before, creature.hidden_image_path = creature.hidden_image_path, storage.save_protected(db, file, creature.campaign_id)
     db.commit()
+    space.forget(db, creature.campaign_id, before)
     db.refresh(creature)
     return creature

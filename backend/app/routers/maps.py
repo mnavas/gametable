@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import fog as fogmod
-from .. import storage
+from .. import space, storage
 from ..database import get_db
 from ..deps import get_owned_campaign, get_owned_map
 from ..models import Campaign, Map
@@ -35,7 +35,7 @@ def create_map(
     campaign: Campaign = Depends(get_owned_campaign),
     db: Session = Depends(get_db),
 ):
-    image_path = storage.save_public(file, campaign.id)
+    image_path = storage.save_public(db, file, campaign.id)
     m = Map(campaign_id=campaign.id, name=name, image_path=image_path, width=width, height=height)
     db.add(m)
     db.commit()
@@ -66,9 +66,10 @@ async def update_map(payload: MapUpdate, m: Map = Depends(get_owned_map), db: Se
 @router.delete("/maps/{map_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_map(m: Map = Depends(get_owned_map), db: Session = Depends(get_db)):
     cid, campaign = m.campaign_id, db.get(Campaign, m.campaign_id)
-    on_table = campaign and campaign.active_map_id == m.id
+    on_table, picture = campaign and campaign.active_map_id == m.id, m.image_path
     db.delete(m)
     db.commit()
+    space.forget(db, cid, picture)
     if on_table:
         await hub.broadcast(cid, {"type": "active_map", "map_id": None})
 

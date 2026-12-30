@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import storage
+from .. import space, storage
 from ..database import get_db
 from ..deps import PlayerContext, get_owned_campaign, get_player_context
 from ..models import Campaign, Card, PlayerSeat
@@ -185,8 +185,9 @@ async def duplicate_card(card_id: uuid.UUID, campaign: Campaign = Depends(get_ow
 async def set_card_image(card_id: uuid.UUID, file: UploadFile = File(...),
                          campaign: Campaign = Depends(get_owned_campaign), db: Session = Depends(get_db)):
     card = _owned_card(card_id, campaign, db)
-    card.image_path = storage.save_public(file, campaign.id)
+    before, card.image_path = card.image_path, storage.save_public(db, file, campaign.id)
     db.commit()
+    space.forget(db, campaign.id, before, now=False)
     db.refresh(card)
     await broadcast_cards(db, campaign.id, card, action="edit")
     return card
@@ -196,8 +197,9 @@ async def set_card_image(card_id: uuid.UUID, file: UploadFile = File(...),
 async def clear_card_image(card_id: uuid.UUID, campaign: Campaign = Depends(get_owned_campaign),
                            db: Session = Depends(get_db)):
     card = _owned_card(card_id, campaign, db)
-    card.image_path = None
+    before, card.image_path = card.image_path, None
     db.commit()
+    space.forget(db, campaign.id, before, now=False)
     db.refresh(card)
     await broadcast_cards(db, campaign.id, card, action="edit")
     return card
@@ -208,8 +210,10 @@ async def delete_card(card_id: uuid.UUID, campaign: Campaign = Depends(get_owned
                       db: Session = Depends(get_db)):
     card = _owned_card(card_id, campaign, db)
     before, title, kind = (card.location, card.holder_seat_id), card.title, card.kind
+    picture = card.image_path
     db.delete(card)
     db.commit()
+    space.forget(db, campaign.id, picture, now=False)
     await broadcast_cards(db, campaign.id, None, action="delete", before=before, title=title, kind=kind)
 
 
@@ -295,8 +299,9 @@ async def player_card_image(card_id: uuid.UUID, file: UploadFile = File(...),
     seat = _need_seat(db, ctx, claim_token)
     card = _visible_card(db, ctx, card_id, seat)
     _made_by_me(card, seat)
-    card.image_path = storage.save_public(file, ctx.campaign.id)
+    before, card.image_path = card.image_path, storage.save_public(db, file, ctx.campaign.id, player=True)
     db.commit()
+    space.forget(db, ctx.campaign.id, before, now=False)
     db.refresh(card)
     await broadcast_cards(db, ctx.campaign.id, card, action="edit", by_seat=seat)
     return CardPublic.from_card(card)
@@ -341,7 +346,9 @@ async def player_delete_card(card_id: uuid.UUID, ctx: PlayerContext = Depends(ge
     card = _visible_card(db, ctx, card_id, seat)
     _made_by_me(card, seat)
     before, title, kind = (card.location, card.holder_seat_id), card.title, card.kind
+    picture = card.image_path
     db.delete(card)
     db.commit()
+    space.forget(db, ctx.campaign.id, picture, now=False)
     await broadcast_cards(db, ctx.campaign.id, None, action="delete", before=before, by_seat=seat,
                           title=title, kind=kind)

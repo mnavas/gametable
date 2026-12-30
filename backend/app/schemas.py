@@ -605,12 +605,14 @@ class HouseUpdate(BaseModel):
     registration: str | None = Field(default=None, pattern="^(open|code|closed|ask)$")
     board: bool | None = None
     tavern: bool | None = None
+    space_mb: int | None = Field(default=None, ge=0, le=10_000_000)
     places: list[Annotated[str, Field(min_length=1, max_length=60)]] | None = Field(default=None, max_length=60)
 
 
 class HouseUserUpdate(BaseModel):
     status: str | None = Field(default=None, pattern="^(active|paused)$")
     trusted: bool | None = None
+    space_mb: int | None = Field(default=None, ge=0, le=10_000_000)  # null: like everybody
 
 
 class TableAsk(BaseModel):

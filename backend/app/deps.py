@@ -13,6 +13,7 @@ from .database import get_db
 from .house import can_seat
 from .models import Campaign, Creature, Map, ShareLink, Token, User
 from .security import decode_access_token
+from .space import seen
 
 
 def user_from_token(db: Session, token: str) -> User | None:
@@ -41,6 +42,7 @@ def get_current_user(
     user = user_from_token(db, authorization.split(" ", 1)[1])
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
+    seen(db, user)
     return user
 
 

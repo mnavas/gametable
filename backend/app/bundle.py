@@ -291,6 +291,18 @@ def _table_info(v) -> dict:
 def import_bundle(db: "Session", user: "User", data: bytes, name_override: str | None = None) -> "Campaign":
     """Create a brand-new campaign owned by `user` from a bundle .zip."""
     from . import storage
+    made: list[uuid.UUID] = []
+    try:
+        return _import(db, user, data, name_override, made)
+    except Exception:  # half an import leaves no pictures behind
+        db.rollback()
+        for cid in made:
+            storage.delete_campaign_media(cid)
+        raise
+
+
+def _import(db: "Session", user: "User", data: bytes, name_override: str | None, made: list) -> "Campaign":
+    from . import space, storage
     from .models import Card, Campaign, Creature, GalleryImage, Map, Note, PlayerSeat, Token
 
     try:
@@ -300,6 +312,7 @@ def import_bundle(db: "Session", user: "User", data: bytes, name_override: str |
 
     if sum(i.file_size for i in zf.infolist()) > _MAX_UNCOMPRESSED:
         raise BundleError("Bundle is too large")
+    space.need_room(db, user, sum(i.file_size for i in zf.infolist()))
 
     manifest_name = _find_manifest(zf)
     base = posixpath.dirname(manifest_name)
@@ -331,18 +344,27 @@ def import_bundle(db: "Session", user: "User", data: bytes, name_override: str |
                         table_info=_table_info(camp_j.get("table_info")))
     db.add(campaign)
     db.flush()  # need campaign.id for media buckets
+    made.append(campaign.id)
+
+    done: dict[tuple[str, str], str] = {}  # one file for a picture named many times
 
     def pub(ref: str | None) -> str | None:
         if not ref:
             return None
+        if ("pub", ref) in done:
+            return done["pub", ref]
         raw = _read_member(zf, _safe_member(base, ref))
-        return storage.save_public_bytes(raw, _ext_of(ref), campaign.id)
+        done["pub", ref] = storage.save_public_bytes(raw, _ext_of(ref), campaign.id)
+        return done["pub", ref]
 
     def prot(ref: str | None) -> str | None:
         if not ref:
             return None
+        if ("prot", ref) in done:
+            return done["prot", ref]
         raw = _read_member(zf, _safe_member(base, ref))
-        return storage.save_protected_bytes(raw, _ext_of(ref), campaign.id)
+        done["prot", ref] = storage.save_protected_bytes(raw, _ext_of(ref), campaign.id)
+        return done["prot", ref]
 
     # Seats first (tokens may reference them). Imported seats are always free.
     seat_key_to_id: dict[str, uuid.UUID] = {}

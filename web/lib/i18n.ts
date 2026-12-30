@@ -52,5 +52,20 @@ export function tr(text: string, ...values: (string | number | boolean | null | 
 /** Dates and numbers the way the reader writes them. */
 export const locale = lang === "es" ? "es" : undefined;
 
+/** "3 weeks ago". */
+export function ago(iso: string): string {
+  const days = (new Date(iso).getTime() - Date.now()) / 864e5, f = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+  const n = Math.abs(days);
+  if (new Date(iso).toDateString() === new Date().toDateString()) return f.format(0, "day");
+  return n < 1.5 ? f.format(-1, "day") : n < 14 ? f.format(Math.round(days), "day") : n < 60 ? f.format(Math.round(days / 7), "week")
+    : n < 700 ? f.format(Math.round(days / 30.4), "month") : f.format(Math.round(days / 365), "year");
+}
+
+/** "340 MB", "1.2 GB". */
+export function size(bytes: number): string {
+  const mb = bytes / 1048576, n = (v: number, d: number) => v.toLocaleString(lang, { maximumFractionDigits: d });
+  return bytes === 0 ? "0 MB" : mb < 1 ? tr("under 1 MB") : mb < 1000 ? `${n(mb, 0)} MB` : `${n(mb / 1024, mb < 10240 ? 1 : 0)} GB`;
+}
+
 /** "1 map", "3 maps". Both words need their Spanish. */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${tr(n === 1 ? one : many)}`;

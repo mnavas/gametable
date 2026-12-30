@@ -27,17 +27,21 @@ def _filename(name: str) -> str:
     return f"{slug}.gtbundle.zip"
 
 
-@router.get("/campaigns/{campaign_id}/export")
-def export_campaign(
-    campaign: Campaign = Depends(get_owned_campaign),
-    db: Session = Depends(get_db),
-):
+def zip_response(db: Session, campaign: Campaign) -> Response:
     data = bundle_svc.export_campaign(db, campaign)
     return Response(
         content=data,
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{_filename(campaign.name)}"'},
     )
+
+
+@router.get("/campaigns/{campaign_id}/export")
+def export_campaign(
+    campaign: Campaign = Depends(get_owned_campaign),
+    db: Session = Depends(get_db),
+):
+    return zip_response(db, campaign)
 
 
 @router.post("/campaigns/import", response_model=CampaignOut, status_code=status.HTTP_201_CREATED)

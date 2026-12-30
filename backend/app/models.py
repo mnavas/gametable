@@ -92,6 +92,11 @@ class User(Base):
     status: Mapped[str] = mapped_column(String(10), default="active", server_default="active", nullable=False)
     trusted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
     about: Mapped[str] = mapped_column(String(300), default="", server_default="", nullable=False)
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # How much their pictures may take: None follows the house, 0 is no limit (see space.py).
+    space_mb: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # What the house did while they were away: [{at, removed: "campaign name"}]. Theirs to dismiss.
+    notices: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"), nullable=False)
     created_at = _created_at()
 
     campaigns: Mapped[list[Campaign]] = relationship(
@@ -122,6 +127,8 @@ class Campaign(Base):
     )
 
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_opened: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # by its DM
+    last_played: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # DM and players at once
     # The fight in progress, or None: {round, turn, entries: [{id, token_id, name, init, bonus, hidden}]}.
     # Live session state: not exported in bundles.
     combat: Mapped[dict | None] = mapped_column(JSONB, nullable=True)

@@ -292,6 +292,50 @@ export interface HouseSettings {
   /** Players sit down only at tables the house accepted. */
   tavern: boolean;
   places: string[];
+  /** How much each DM's pictures may take, in MB; 0 is no limit. */
+  space_mb: number;
+}
+
+export interface SpaceCampaign {
+  id: string;
+  name: string;
+  bytes: number;
+  created_at: string;
+  last_opened: string | null;
+  last_played: string | null;
+  in_use: boolean;
+}
+
+export interface SpaceDm {
+  id: string;
+  last_seen: string | null;
+  /** null: like everybody. */
+  space_mb: number | null;
+  limit_mb: number;
+  bytes: number;
+  shelf_bytes: number;
+  campaigns: SpaceCampaign[];
+}
+
+/** How full the computer is, and with whose things. */
+export interface HouseSpace {
+  disk_total: number;
+  disk_free: number;
+  low: boolean;
+  used: number;
+  space_mb: number;
+  /** Before this day nobody wrote visits down. */
+  visits_since: string | null;
+  leftovers: { files: number; bytes: number };
+  dms: SpaceDm[];
+}
+
+export interface MySpace {
+  limit_mb: number;
+  bytes: number;
+  shelf_bytes: number;
+  campaigns: Record<string, number>;
+  notices: { at: string; removed: string }[];
 }
 
 /** A table for one night, in tavern mode. */

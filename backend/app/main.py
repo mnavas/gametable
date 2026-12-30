@@ -32,6 +32,7 @@ from .routers import (
     tokens,
     uploads,
     ws,
+    space,
 )
 
 PUBLIC_MEDIA_DIR = os.path.join(settings.media_dir, "public")
@@ -46,7 +47,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="GameTable API", version="0.5.0", lifespan=lifespan)
+app = FastAPI(title="GameTable API", version="0.6.0", lifespan=lifespan)
 
 @app.exception_handler(RequestValidationError)
 async def invalid(_, exc: RequestValidationError):
@@ -81,6 +82,7 @@ app.include_router(player.router)
 app.include_router(uploads.router)
 app.include_router(screens.router)
 app.include_router(house.router)
+app.include_router(space.router)
 app.include_router(library.router)
 app.include_router(ws.router)
 

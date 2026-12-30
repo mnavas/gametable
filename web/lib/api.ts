@@ -1,32 +1,34 @@
 // Typed REST client for the GameTable API.
 import type {
   Adventure,
+  BestiaryEntry,
   Booking,
-  House,
-  HouseSettings,
-  HouseUser,
-  MyTable,
-  PastTable,
-  ScreenSettings,
-  ScreenView,
-  Tonight,
-  TvScreen,
+  Campaign,
   Card,
   CardLocation,
   CombatDM,
   CombatPublic,
-  BestiaryEntry,
-  Campaign,
   Creature,
   DiceRoll,
   GalleryImage,
   GameMap,
+  House,
+  HouseSettings,
+  HouseSpace,
+  HouseUser,
+  MySpace,
+  MyTable,
   Note,
+  PastTable,
   PlayerState,
+  ScreenSettings,
+  ScreenView,
   Seat,
   SeatClaim,
   ShareLink,
   Token,
+  Tonight,
+  TvScreen,
   User,
 } from "./types";
 import { tr, trServer } from "./i18n";
@@ -146,8 +148,13 @@ export const api = {
   createHouseUser: (email: string, display_name: string) =>
     request<{ email: string; password: string }>("/house/users", { method: "POST", body: JSON.stringify({ email, display_name }) }),
   resetHouseUser: (id: string) => request<{ email: string; password: string }>(`/house/users/${id}/password`, { method: "POST" }),
-  updateHouseUser: (id: string, data: Partial<Pick<HouseUser, "status" | "trusted">>) => request<unknown>(`/house/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
-  houseWaiting: () => request<{ dms: number; tables: number }>("/house/waiting"),
+  updateHouseUser: (id: string, data: Partial<Pick<HouseUser, "status" | "trusted"> & { space_mb: number | null }>) => request<unknown>(`/house/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  houseWaiting: () => request<{ dms: number; tables: number; space: number }>("/house/waiting"),
+  houseSpace: () => request<HouseSpace>("/house/space"),
+  cleanSpace: () => request<{ bytes: number }>("/house/space/clean", { method: "POST" }),
+  houseRemoveCampaign: (id: string) => request<void>(`/house/campaigns/${id}`, { method: "DELETE" }),
+  mySpace: () => request<MySpace>("/auth/space"),
+  readNotices: () => request<void>("/auth/notices", { method: "DELETE" }),
   houseTables: () => request<Booking[]>("/house/tables"),
   reserveTable: (data: Pick<Booking, "kind" | "starts_at" | "hours" | "people" | "note" | "place"> & { user_id: string }) =>
     request<Booking>("/house/tables", { method: "POST", body: JSON.stringify(data) }),
@@ -188,11 +195,11 @@ export const api = {
 
   // --- Bundles (export / import as a .zip) ---
   /** Download a campaign as a .zip bundle (authorized fetch -> browser save). */
-  async exportBundle(campaignId: string): Promise<void> {
+  async exportBundle(campaignId: string, asHouse = false): Promise<void> {
     const headers = new Headers();
     const token = getToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
-    const res = await fetch(`${API_URL}/campaigns/${campaignId}/export`, { headers });
+    const res = await fetch(`${API_URL}${asHouse ? "/house" : ""}/campaigns/${campaignId}/export`, { headers });
     if (!res.ok) throw new ApiError(res.status, "Export failed");
     const blob = await res.blob();
     const cd = res.headers.get("Content-Disposition") ?? "";

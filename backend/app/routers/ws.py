@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from ..database import SessionLocal
 from ..house import can_seat
+from ..space import used_now
 from ..models import Campaign, GalleryImage, Map, PlayerSeat, ShareLink, Token
 from ..realtime import Connection, hub
 from ..schemas import GalleryImageOut, MapDM, MapPublic, TokenDM
@@ -79,6 +80,7 @@ async def dm_socket(websocket: WebSocket, campaign_id: uuid.UUID, token: str = Q
 
     conn = Connection(ws=websocket, is_dm=True, name=dm_name, color="#f0c060")
     await hub.connect(campaign_id, conn)
+    _note_use(campaign_id)
     await websocket.send_json(snapshot)
     await hub.broadcast_presence(campaign_id)
     try:
@@ -86,6 +88,7 @@ async def dm_socket(websocket: WebSocket, campaign_id: uuid.UUID, token: str = Q
     except WebSocketDisconnect:
         pass
     finally:
+        _note_use(campaign_id)
         await hub.disconnect(campaign_id, conn)
         await hub.broadcast_presence(campaign_id)
 
@@ -130,6 +133,7 @@ async def player_socket(
     conn = Connection(ws=websocket, is_dm=False, seat_id=seat_id, name=seat_name or "Player",
                       color=seat_color or "#8aa0ff", link_id=link_id)
     await hub.connect(campaign_id, conn)
+    _note_use(campaign_id)
     await websocket.send_json(snapshot)
     await hub.broadcast_presence(campaign_id)
     try:
@@ -137,8 +141,16 @@ async def player_socket(
     except WebSocketDisconnect:
         pass
     finally:
+        _note_use(campaign_id)
         await hub.disconnect(campaign_id, conn)
         await hub.broadcast_presence(campaign_id)
+
+
+def _note_use(campaign_id: uuid.UUID) -> None:
+    """When was this last used? Opened: its DM is in. Played: the DM and somebody else."""
+    here = {v["is_dm"] for v in hub.presence(campaign_id)}
+    with SessionLocal() as db:
+        used_now(db, campaign_id, opened=True in here, played=len(here) == 2)
 
 
 async def _pump(campaign_id: uuid.UUID, conn: Connection) -> None:

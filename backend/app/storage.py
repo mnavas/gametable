@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import os
 import shutil
+import threading
 import uuid
 
 from fastapi import HTTPException, UploadFile, status
+from sqlalchemy.orm import Session
 
+from . import space
 from .config import settings
 
 _ALLOWED = {
@@ -25,6 +28,8 @@ _ALLOWED = {
 # Extensions we accept when saving raw bytes (e.g. from an imported bundle).
 _ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 _MAX_BYTES = 25 * 1024 * 1024  # 25 MB
+
+_saving = threading.Lock()  # one at a time, so many at once can't slip past the limit together
 
 PUBLIC_URL_PREFIX = "/media"
 PROTECTED_URL_PREFIX = "/media-protected"
@@ -42,29 +47,32 @@ def protected_fs_path(campaign_id: uuid.UUID, filename: str) -> str:
     return os.path.join(_protected_root(), str(campaign_id), filename)
 
 
-def _save(file: UploadFile, dest_dir: str) -> str:
+def _save(db: Session, file: UploadFile, root: str, campaign_id: uuid.UUID, player: bool = False) -> str:
     ext = _ALLOWED.get(file.content_type or "")
     if not ext:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Only PNG/JPEG/WebP/GIF images allowed")
     data = file.file.read()
     if len(data) > _MAX_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Image too large (max 25 MB)")
-    os.makedirs(dest_dir, exist_ok=True)
+    dest_dir = os.path.join(root, str(campaign_id))
     name = f"{uuid.uuid4().hex}{ext}"
-    with open(os.path.join(dest_dir, name), "wb") as fh:
-        fh.write(data)
+    with _saving:
+        space.need_room(db, space.owner_of(db, campaign_id), len(data), player)
+        os.makedirs(dest_dir, exist_ok=True)
+        with open(os.path.join(dest_dir, name), "wb") as fh:
+            fh.write(data)
     return name
 
 
-def save_public(file: UploadFile, campaign_id: uuid.UUID) -> str:
+def save_public(db: Session, file: UploadFile, campaign_id: uuid.UUID, player: bool = False) -> str:
     """Save and return the servable URL path, e.g. '/media/<cid>/<file>'."""
-    name = _save(file, os.path.join(_public_root(), str(campaign_id)))
+    name = _save(db, file, _public_root(), campaign_id, player)
     return f"/media/{campaign_id}/{name}"
 
 
-def save_protected(file: UploadFile, campaign_id: uuid.UUID) -> str:
+def save_protected(db: Session, file: UploadFile, campaign_id: uuid.UUID) -> str:
     """Save a DM-only image; returns '/media-protected/<cid>/<file>'."""
-    name = _save(file, os.path.join(_protected_root(), str(campaign_id)))
+    name = _save(db, file, _protected_root(), campaign_id)
     return f"/media-protected/{campaign_id}/{name}"
 
 

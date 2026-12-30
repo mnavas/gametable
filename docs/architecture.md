@@ -36,6 +36,7 @@ backend/app/
   house.py       The house's settings, and tavern mode: `can_seat()` decides if players may enter
   realtime.py    In-process WebSocket hub — per-campaign fan-out + permission filter
   storage.py     Public vs protected (DM-only) media buckets
+  space.py       Who takes how much disk, the limits (`need_room()`), unused pictures, last visits
   routers/       auth, campaigns, maps, tokens, creatures, notes, gallery,
                  player, uploads, screens (TVs), house (accounts, tables, /tonight),
                  library (ready adventures), ws

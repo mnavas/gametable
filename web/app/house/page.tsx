@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import HouseDms from "../../components/HouseDms";
 import HouseTables from "../../components/HouseTables";
 import { LanguageSwitch } from "../../components/Language";
 import { Logo, Modal, friendlyError, useUI } from "../../components/ui";
@@ -51,7 +52,7 @@ export default function HousePage() {
     return () => clearInterval(t);
   }, []);
 
-  async function setDmState(u: HouseUser, data: Partial<Pick<HouseUser, "status" | "trusted">>, said: string) {
+  async function setDmState(u: HouseUser, data: Parameters<typeof api.updateHouseUser>[1], said: string) {
     try {
       await api.updateHouseUser(u.id, data);
       toast(said, { kind: "ok" });
@@ -219,30 +220,11 @@ export default function HousePage() {
           <p className="faint small" style={{ marginBottom: 0 }}>{tr("Players never need an account.")}</p>
         </section>
 
+        <HouseDms users={users} me={me.id} house={house} onHouse={change} setDm={setDmState} onPause={pause} onPassword={resetPassword} onDelete={removeDm} />
+
         <section className="card sect">
-          <h2>{tr("DMs here")}</h2>
-          <div>
-            {users.filter((u) => u.status !== "pending").map((u) => (
-              <div key={u.id} className="person">
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <b className="ellipsis" style={{ display: "block" }}>{u.display_name} {u.is_admin && <span className="badge badge-dm">{tr("runs this house")}</span>} {u.status === "paused" && <span className="badge badge-dm">{tr("paused")}</span>}</b>
-                  <span className="muted small ellipsis" style={{ display: "block" }}>{u.email} · {plural(u.campaigns, "campaign")}</span>
-                </span>
-                {u.id !== me.id && (
-                  <>
-                    {house.tavern && u.status === "active" && (
-                      <button className={`btn btn-sm ${u.trusted ? "active" : ""}`} aria-pressed={u.trusted} title={tr("Their tables don't need your yes")} onClick={() => void setDmState(u, { trusted: !u.trusted }, u.trusted ? tr("{0} asks first from now on", u.display_name) : tr("{0} doesn't need to ask any more", u.display_name))}>{u.trusted ? "★" : "☆"} {tr("Trusted")}</button>
-                    )}
-                    {u.status === "paused"
-                      ? <button className="btn btn-sm" onClick={() => void setDmState(u, { status: "active" }, tr("{0} is back", u.display_name))}>{tr("Let them back")}</button>
-                      : <button className="btn btn-sm" onClick={() => void pause(u)}>{tr("Pause")}</button>}
-                    <button className="btn btn-sm" onClick={() => void resetPassword(u)}>{tr("New password")}</button>
-                    <button className="icon-btn" title={tr("Delete account")} aria-label={tr("Delete account")} onClick={() => void removeDm(u)}>🗑</button>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
+          <h2>{tr("Add a DM")}</h2>
+          <p className="muted small">{tr("You get a password to hand over.")}</p>
           <form onSubmit={addDm} className="add-dm">
             <input className="input" required value={dm} maxLength={120} onChange={(e) => setDm(e.target.value)} placeholder={tr("Name players see")} aria-label={tr("Name players see")} />
             <input className="input" required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={tr("Email")} aria-label={tr("Email")} />

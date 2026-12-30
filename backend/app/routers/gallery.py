@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import storage
+from .. import space, storage
 from ..database import get_db
 from ..deps import get_owned_campaign
 from ..models import Campaign, GalleryImage
@@ -38,7 +38,7 @@ def upload_gallery_image(
     campaign: Campaign = Depends(get_owned_campaign),
     db: Session = Depends(get_db),
 ):
-    img = GalleryImage(campaign_id=campaign.id, name=name, image_path=storage.save_public(file, campaign.id))
+    img = GalleryImage(campaign_id=campaign.id, name=name, image_path=storage.save_public(db, file, campaign.id))
     db.add(img)
     db.commit()
     db.refresh(img)
@@ -80,5 +80,7 @@ def delete_gallery_image(
     img = _owned_image(image_id, campaign, db)
     if campaign.active_image_id == img.id:
         campaign.active_image_id = None
+    picture = img.image_path
     db.delete(img)
     db.commit()
+    space.forget(db, campaign.id, picture)

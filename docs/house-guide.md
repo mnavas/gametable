@@ -74,11 +74,34 @@ A table nobody closes ends by itself eight hours after its planned end.
 **Money.** GameTable doesn't handle any. If you charge for a table, you do it your way.
 
 **What you can see.** You see who runs a table, when, how many people, and the adventure's name. The
-pages don't show you a DM's secret notes. You do own the computer, so its database and backups contain
-everything: keep them safe.
+pages don't show you a DM's secret notes, but **Save a copy** (below) puts everything in a file, secrets
+included. So do the backups: keep them safe, and don't peek if you also play.
 
 **DMs who prepare at home.** Your server is only on your Wi-Fi. They can run GameTable on their own
 computer, **Export** the campaign, and **Import** it at your place.
+
+## DMs who stopped coming, and space
+
+**Your house → DMs and space** answers three questions.
+
+**How full is it?** The bar shows what GameTable's pictures take and what is free on the computer. You are
+warned under 5 GB. Under 1 GB, GameTable takes no more pictures, so that the games can go on.
+
+**Who still comes?** Each DM shows their last visit and the space they take. Order them by **Longest away**
+or **Most space**. Open one to see each campaign: its size, when it was last played with players, and when
+its DM last opened it. 💤 means six months without use.
+
+**What can I do?** From gentle to final:
+
+1. **Each DM may use** 2 GB unless you change it. You can give one DM more or less. At the limit they can't
+   add pictures, but everything they have keeps working. You have no limit yourself.
+2. **Write to them** opens an email that names their campaigns and asks if they still use them.
+3. **Save a copy** downloads a campaign to your computer. **Remove** then deletes it here. The DM is told the
+   next time they come, and can import the copy again. You can't remove one its DM has open.
+4. **Delete account** takes everything they have here, without a copy.
+
+GameTable never deletes a campaign by itself. **Clean up** appears when there are leftover pictures of maps and
+cards that were already deleted.
 
 ## Looking after it
 

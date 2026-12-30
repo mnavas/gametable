@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import storage
+from .. import space, storage
 from ..config import settings
 from ..database import get_db
 from ..deps import get_admin, get_current_user, get_owned_campaign
@@ -138,6 +138,8 @@ async def update_user(user_id: uuid.UUID, payload: HouseUserUpdate, db: Session 
         user.status = payload.status
     if payload.trusted is not None:
         user.trusted = payload.trusted
+    if "space_mb" in payload.model_fields_set:
+        user.space_mb = payload.space_mb
     db.commit()
     if payload.status == "paused":
         for cid in db.scalars(select(Campaign.id).where(Campaign.owner_id == user.id)).all():
@@ -218,6 +220,7 @@ def waiting(db: Session = Depends(get_db), _=Depends(get_admin)) -> dict:
     return {
         "dms": db.scalar(select(func.count()).select_from(User).where(User.status == "pending")) or 0,
         "tables": db.scalar(select(func.count()).select_from(Booking).where(Booking.status == "asked", not_over())) or 0,
+        "space": int(space.disk()[1] < space.LOW),
     }
 
 

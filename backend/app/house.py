@@ -24,7 +24,8 @@ def clean_code(text: str) -> str:
 
 
 # Tavern mode is off until somebody turns it on: a home needs none of it.
-_DEFAULTS = {"name": "", "board": True, "code": "", "tavern": False, "places": []}
+_DEFAULTS = {"name": "", "board": True, "code": "", "tavern": False, "places": [],
+             "space_mb": 2048}  # for each DM; 0 is no limit
 
 
 def _full(saved: dict) -> dict:

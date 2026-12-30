@@ -20,6 +20,7 @@ Built with D&D in mind, but no rules are built in: free-form stat blocks, any di
   quests, turn order, health and conditions, dice in the open or in secret.
 - **Players**, on their phones: their hero, dice, turn, pack and handouts.
 - **The house**: approve who can be a DM. In **tavern mode**, nobody sits down until you accept the table.
+  See who stopped coming and how much space each DM takes, set a limit, and save a copy before removing anything.
   [House and TV guide](docs/house-guide.md) · [en español](docs/es/guia-de-la-casa.md)
 - **Secrets stay on the server**: hidden stats and monsters in the fog are never sent to players. (The map
   picture itself is, and the fog is drawn over it. Someone who digs in their browser can find it.)

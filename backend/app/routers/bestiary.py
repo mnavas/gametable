@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import storage
+from .. import space, storage
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import Campaign, Creature, User
@@ -92,6 +92,9 @@ def copy_from_bestiary(
         # 404 (not 403) so we don't confirm another DM's campaign id.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Campaign not found")
 
+    pictures = [p for p in (storage.fs_path_for_url(src.token_image_path), storage.fs_path_for_url(src.display_image_path))
+                if p and os.path.isfile(p)]
+    space.need_room(db, user, sum(os.path.getsize(p) for p in pictures))
     new = Creature(
         campaign_id=campaign.id,
         name=src.name,

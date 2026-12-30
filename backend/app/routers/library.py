@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import bundle as bundle_svc
+from .. import space
 from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user, get_owned_campaign
@@ -89,13 +90,15 @@ def start(item: str, user: User = Depends(get_current_user), db: Session = Depen
 def publish(payload: LibraryPublish, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """A copy of one of your campaigns for the other DMs here, secrets and notes included."""
     campaign: Campaign = get_owned_campaign(payload.campaign_id, db, user)
+    data = bundle_svc.export_campaign(db, campaign)
+    space.need_room(db, user, len(data))
     os.makedirs(_shared_dir(), exist_ok=True)
     item = uuid.uuid4().hex
     base = os.path.join(_shared_dir(), item)
     with open(base + ".json", "w", encoding="utf-8") as fh:
         json.dump({"by": str(user.id), "by_name": user.display_name}, fh)
     with open(base + ".part", "wb") as fh:
-        fh.write(bundle_svc.export_campaign(db, campaign))
+        fh.write(data)
     os.replace(base + ".part", base + ".zip")
     return {"id": item}
 

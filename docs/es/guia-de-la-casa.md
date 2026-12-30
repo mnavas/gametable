@@ -75,11 +75,35 @@ Una mesa que nadie cierra termina sola ocho horas después de la hora prevista.
 **Dinero.** GameTable no maneja dinero. Si cobras por una mesa, lo haces a tu manera.
 
 **Qué puedes ver.** Ves quién dirige, cuándo, cuántas personas y el nombre de la aventura. Las páginas no
-te muestran las notas secretas de un DM. Pero la computadora es tuya, y su base de datos y sus copias lo
-contienen todo: cuídalas.
+te muestran las notas secretas de un DM, pero **Guardar copia** (más abajo) lo pone todo en un archivo, con
+los secretos. Los respaldos también: cuídalos, y no mires si además juegas.
 
 **DM que preparan en casa.** Tu servidor está solo en tu Wi-Fi. Pueden usar GameTable en su propia
 computadora, **exportar** la campaña e **importarla** en tu local.
+
+## DM que dejaron de venir, y el espacio
+
+**Tu casa → Los DM y el espacio** responde tres preguntas.
+
+**¿Qué tan lleno está?** La barra muestra lo que ocupan las imágenes de GameTable y lo que queda libre en la
+computadora. Te avisa con menos de 5 GB. Con menos de 1 GB, GameTable no acepta más imágenes, para que las
+partidas puedan seguir.
+
+**¿Quién sigue viniendo?** Cada DM muestra su última visita y el espacio que ocupa. Ordénalos por **Quien lleva
+más sin venir** o **Quien ocupa más**. Abre uno para ver cada campaña: cuánto ocupa, cuándo se jugó por última
+vez con jugadores y cuándo la abrió su DM. 💤 significa seis meses sin uso.
+
+**¿Qué puedo hacer?** De lo más suave a lo definitivo:
+
+1. **Cada DM puede usar** 2 GB, si no lo cambias. A un DM puedes darle más o menos. Al llegar al límite no
+   puede agregar imágenes, pero todo lo que tiene sigue funcionando. Tú no tienes límite.
+2. **Escribirle** abre un correo con los nombres de sus campañas y le pregunta si todavía las usa.
+3. **Guardar copia** descarga una campaña a tu computadora. Luego **Quitar** la borra de aquí. El DM verá un
+   aviso la próxima vez que entre, y puede importar la copia otra vez. No puedes quitar una que su DM tiene abierta.
+4. **Eliminar cuenta** se lleva todo lo que tiene aquí, sin copia.
+
+GameTable nunca borra una campaña por su cuenta. **Limpiar** aparece cuando quedan imágenes de mapas y cartas que
+ya se habían borrado.
 
 ## Cuidarlo
 

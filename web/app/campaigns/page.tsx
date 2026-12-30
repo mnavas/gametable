@@ -7,8 +7,8 @@ import Account from "../../components/Account";
 import { LanguageSwitch } from "../../components/Language";
 import { Logo, friendlyError, useUI } from "../../components/ui";
 import { ApiError, api, getToken, setToken } from "../../lib/api";
-import { lang, locale, plural, tr } from "../../lib/i18n";
-import type { Adventure, Campaign, User } from "../../lib/types";
+import { lang, locale, plural, size, tr } from "../../lib/i18n";
+import type { Adventure, Campaign, MySpace, User } from "../../lib/types";
 
 export default function CampaignsPage() {
   const router = useRouter();
@@ -23,6 +23,7 @@ export default function CampaignsPage() {
   const [account, setAccount] = useState(false);
   const [waiting, setWaiting] = useState(0); // things the house has to answer
   const [tavern, setTavern] = useState(false);
+  const [space, setSpace] = useState<MySpace | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -34,9 +35,10 @@ export default function CampaignsPage() {
       try {
         const who = await api.me();
         setMe(who);
-        if (who.is_admin) api.houseWaiting().then((w) => setWaiting(w.dms + w.tables)).catch(() => undefined);
+        if (who.is_admin) api.houseWaiting().then((w) => setWaiting(w.dms + w.tables + w.space)).catch(() => undefined);
         api.house().then((h) => setTavern(h.tavern)).catch(() => undefined);
         setCampaigns(await api.listCampaigns());
+        api.mySpace().then(setSpace).catch(() => undefined);
         // Those in the reader's language first.
         const all = await api.library().catch(() => [] as Adventure[]);
         setShelf([...all].sort((a, b) => Number(b.lang === lang) - Number(a.lang === lang)));
@@ -147,6 +149,7 @@ export default function CampaignsPage() {
     try {
       await api.deleteCampaign(c.id);
       setCampaigns((prev) => prev.filter((x) => x.id !== c.id));
+      api.mySpace().then(setSpace).catch(() => undefined);
       toast(tr("Deleted · {0}", c.name));
     } catch (err) {
       toast(friendlyError(err, tr("Couldn't delete the campaign.")), { kind: "error" });
@@ -201,6 +204,14 @@ export default function CampaignsPage() {
           </button>
         </div>
 
+        {space && space.notices.length > 0 && (
+          <div className="card attn" role="status" style={{ padding: 14, marginTop: 20, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ flex: "1 1 260px" }}>
+              {tr("To make room, the house removed:")} {space.notices.map((n) => `“${n.removed}” (${new Date(n.at).toLocaleDateString(locale)})`).join(", ")}. {tr("Ask if they kept a copy: you can import it again.")}
+            </span>
+            <button className="btn btn-sm" onClick={() => { setSpace({ ...space, notices: [] }); void api.readNotices().catch(() => undefined); }}>{tr("Got it")}</button>
+          </div>
+        )}
         <form onSubmit={create} className="card" style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 10, marginTop: 20 }}>
           <input className="input input-lg" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Name a new campaign — e.g. Curse of the Hollow King")} style={{ flex: "1 1 220px" }} autoFocus={campaigns.length === 0} />
           <button className="btn btn-primary btn-lg" disabled={!name.trim() || busy === "create"}>
@@ -219,7 +230,7 @@ export default function CampaignsPage() {
                   <div className="muted small" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", marginTop: 2 }}>
                     {c.description || tr("No description")}
                   </div>
-                  <div className="faint" style={{ fontSize: 11.5, marginTop: 4 }}>{tr("Created {0}", new Date(c.created_at).toLocaleDateString(locale))}</div>
+                  <div className="faint" style={{ fontSize: 11.5, marginTop: 4 }}>{tr("Created {0}", new Date(c.created_at).toLocaleDateString(locale))}{space?.campaigns[c.id] ? ` · ${size(space.campaigns[c.id])}` : ""}</div>
                 </Link>
                 <button className="btn btn-sm btn-ghost" onClick={() => shareAdventure(c)} title={tr("Let the other DMs here start their own copy")}>📚 {tr("Share")}</button>
                 <button className="btn btn-sm btn-ghost" onClick={() => onExport(c)} disabled={busy === `export:${c.id}`} title={tr("Download as a .zip bundle")}>
@@ -229,6 +240,13 @@ export default function CampaignsPage() {
                 <Link href={`/campaigns/${c.id}`} className="btn btn-primary">{tr("Open")}</Link>
               </div>
             ))}
+          </div>
+        )}
+
+        {space && space.limit_mb > 0 && space.bytes > space.limit_mb * 1048576 * 0.5 && (
+          <div style={{ marginTop: 16 }}>
+            <div className={`disk ${space.bytes > space.limit_mb * 1048576 * 0.9 ? "full" : ""}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (space.bytes / (space.limit_mb * 1048576)) * 100)}%` }} /></div>
+            <p className="muted small" style={{ margin: "6px 0 0" }}>{tr("You use {0} of the {1} the house gives you. Deleting maps and campaigns you don't need makes room.", size(space.bytes), size(space.limit_mb * 1048576))}</p>
           </div>
         )}
 
