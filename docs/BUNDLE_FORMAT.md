@@ -34,7 +34,7 @@ top folder (`the-sunless-shrine/bundle.json`) — import finds it either way.
 {
   "format": "gametable-bundle",   // required, must be exactly this
   "version": 1,                   // required
-  "campaign": { "name": "…", "description": "…" },
+  "campaign": { "name": "…", "description": "…", "lang": "en" },   // lang (optional): shown in "Ready to play"
 
   "seats": [
     // The table's claimable characters. A player picks one over the shared link;

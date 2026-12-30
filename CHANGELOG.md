@@ -1,8 +1,55 @@
 # Changelog
 
+## 0.5.0 — 2026-12-29 · The table is the TV
+
+For playing in the same room: at home, or in a tavern with many tables. In English and Spanish.
+
+**How to update.** `./gametable update` was broken in 0.4.1: it stopped with a `NameError`. This once, get
+the new files by hand first. Your campaigns stay.
+
+- Installed with Git: `git pull && ./gametable update`
+- Mac, with the one-line install: in the folder that contains `gametable-main`, run
+  `curl -fsSL https://github.com/mnavas/gametable/archive/main.tar.gz | tar xz && cd gametable-main && ./gametable update`
+- Windows, with the ZIP: download it again and extract it **over the same folder**, replacing the files.
+  Then, in that folder, `gametable update`. Your settings (`.env`) are not in the ZIP, so they stay.
+
+From this version on, `./gametable update` works, and makes a backup first.
+
+### The TV
+- **📺 Table screen.** Open `/tv` on any screen, type its code in your campaign, and it shows the map as
+  the players know it, the turn order, the last roll, your handouts and a QR code to join.
+- **For miniatures**: squares exactly one inch wide, checked with a ruler. Or one area, or everything explored.
+- Take the heroes' tokens off it, turn it, or make it go black for a surprise.
+
+### Taverns and clubs
+- **Your house**: its name, and who can be a DM: with a code, with your approval, anybody, or only you.
+- **Tavern mode** (off unless you turn it on): DMs ask you for a table, for their own party or open to
+  players, and nobody enters until you accept. Reserve a table for a DM, trust one, pause one, close a
+  table, and see how many each DM ran.
+- **Tables tonight** (`/tonight`): the tables that take new players, for phones and a TV by the door, with a
+  poster to print.
+
+### For the DM
+- **Ready to play**: start an included adventure with one click, and share your own with the other DMs here.
+- **The Sunless Shrine in Spanish**, and its grid now lines up with the picture.
+- **▦ Grid**: drag a box over a few squares of your map and the grid fits.
+- **Tablets**: the side panels become drawers, and you can pinch to zoom.
+
+### Safer
+- **Monsters waiting in the fog were sent to the players' browsers**, where somebody curious could find
+  them. Now a token leaves the server only when players can see it.
+- Repeated wrong passwords have to wait. Changing your password signs out your other devices.
+- Only one port (3000) is open to your network. The API and the database answer only on this computer.
+
+### Running it
+- `./gametable backup`, `restore` and `password`.
+- It starts again by itself after a restart, and the web page is the fast, finished build.
+- If you had put it online with `NEXT_PUBLIC_API_URL`: that setting is gone. Point your proxy at port 3000 only.
+- After this update everybody's old page needs one reload.
+
 ## 0.4.2 — 2026-12-29 · Security
 
-**Update now**: `./gametable update`. Your campaigns stay.
+**Update now** (see 0.5.0 for how). Your campaigns stay.
 
 - **Anyone who could open the web page could run commands on its server**, without signing in
   ([GHSA-9qr9-h5gf-34mp](https://github.com/advisories/GHSA-9qr9-h5gf-34mp), in the Next.js version

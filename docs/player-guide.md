@@ -17,6 +17,13 @@ remembered next time. The **Live** dot at the top tells you you're connected.
 
 ---
 
+**"Your table isn't open yet"?** You're in a tavern or club that opens each table. Leave the page open:
+the game appears by itself.
+
+English or Spanish: the page follows your phone's language.
+
+---
+
 ## Pick your character
 
 If the game has pre-made characters, a **Choose your character** window appears when

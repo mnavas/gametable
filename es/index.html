@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameTable: tu tele es la mesa de juego</title>
+<meta name="description" content="Programa gratuito que pone los mapas de D&D y otros juegos de rol en tu tele. Los jugadores entran desde su teléfono, sin cuenta. Para casas, tabernas y clubes, en tu propia computadora.">
+<link rel="canonical" href="https://mnavas.github.io/gametable/es/">
+<link rel="alternate" hreflang="en" href="https://mnavas.github.io/gametable/"><link rel="alternate" hreflang="es" href="https://mnavas.github.io/gametable/es/"><link rel="alternate" hreflang="x-default" href="https://mnavas.github.io/gametable/">
+<meta property="og:type" content="website"><meta property="og:title" content="GameTable: tu tele es la mesa de juego"><meta property="og:description" content="Programa gratuito que pone los mapas de D&D y otros juegos de rol en tu tele. Los jugadores entran desde su teléfono, sin cuenta. Para casas, tabernas y clubes, en tu propia computadora."><meta property="og:image" content="https://mnavas.github.io/gametable/assets/site/tv-es.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121118">
+<link rel="icon" href="../web/app/icon.svg" type="image/svg+xml">
+<style>
+*,*::before,*::after{box-sizing:border-box}body,h1,h2,h3,p,ol,ul,figure{margin:0;padding:0}
+:root{--bg:#121118;--card:#1c1b25;--line:#33313f;--text:#f3f1ec;--soft:#b9b5c4;--gold:#f0b429;--ink:#15141c}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+a{color:var(--gold)}.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+h1,h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;line-height:1.12;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(38px,6.4vw,72px)}h2{font-size:clamp(29px,4vw,44px)}h3{font-size:18px;line-height:1.35}
+header{position:sticky;top:0;z-index:5;background:#121118ee;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:6px 22px;min-height:62px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+header a{color:var(--text);text-decoration:none;font-size:15px;padding:5px 0}header a:hover{color:var(--gold)}
+.brand{font-weight:750;font-size:18px!important;margin-right:auto;display:flex;align-items:center;gap:9px}
+.lang{border:1px solid var(--line);border-radius:8px;padding:4px 11px!important}
+.btn{display:inline-block;background:var(--gold);color:var(--ink)!important;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:12px;border:0;font-size:17px;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}.btn.ghost{background:transparent;color:var(--text)!important;box-shadow:inset 0 0 0 1.5px #5b5868}.btn.small{padding:9px 16px;font-size:15px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
+.hero{padding:clamp(44px,7vw,86px) 0 0;text-align:center}.hero .lead{max-width:680px;margin:20px auto 28px;font-size:clamp(18px,2vw,21px);color:var(--soft)}
+.go{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.facts{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 26px;margin:26px 0 40px;color:var(--soft);font-size:15px}
+.facts li::before{content:"✓ ";color:var(--gold);font-weight:700}
+.tv{max-width:980px;margin:0 auto;padding:14px 14px 18px;background:#050507;border-radius:18px;box-shadow:0 0 0 1px var(--line),0 40px 120px -30px #6366f166}
+img{display:block;width:100%;height:auto}.tv img{border-radius:6px}figcaption{color:var(--soft);font-size:15px;margin-top:12px;text-align:center}
+section{padding:clamp(64px,9vw,112px) 0 0}section>.wrap>p{max-width:680px;margin-top:14px;color:var(--soft);font-size:18.5px}
+.two{display:grid;grid-template-columns:minmax(0,2.7fr) minmax(0,1fr);gap:26px;align-items:center;margin-top:38px}
+.two img{border-radius:14px;box-shadow:0 0 0 1px var(--line)}.phone img{border-radius:26px}.phone{max-width:290px;width:100%;margin:0 auto}
+.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:26px;margin-top:38px}
+.steps li{counter-increment:s;border-top:2px solid var(--gold);padding-top:14px}.steps h3::before{content:counter(s) ". ";color:var(--gold)}
+.steps p,.feats p{color:var(--soft);margin-top:6px;font-size:16px}
+section>.wrap>p.note{font-size:16px;margin-top:30px}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:30px 34px;margin-top:44px}.feats i{font-style:normal;font-size:25px}
+.need{margin:22px 0 0 20px;max-width:740px;color:var(--soft)}.need li{margin-top:9px;padding-left:5px}
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:32px}.os>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0;font-size:16px}
+.os ol{margin:14px 0 0 20px}.os li{margin-bottom:11px;padding-left:4px}
+pre{background:#0a0a0e;border:1px solid var(--line);border-radius:10px;padding:13px;margin-top:9px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.copy{margin-top:7px;background:#34323f;color:var(--text);border:0;border-radius:8px;padding:8px 16px;font:600 14px system-ui,sans-serif;cursor:pointer}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:#25232e;padding:1px 6px;border-radius:5px}
+.band{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(26px,5vw,54px)}.band p{color:var(--soft);max-width:640px;margin:14px 0 24px;font-size:18px}
+.give{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+details{margin-top:14px;color:var(--soft)}details img{width:220px;margin-top:12px;border-radius:12px;background:#fff;padding:8px}summary{cursor:pointer}
+footer{margin-top:clamp(64px,9vw,112px);border-top:1px solid var(--line);padding:30px 0 46px;color:var(--soft);font-size:15px}footer nav{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:12px}
+@media(max-width:760px){.two{grid-template-columns:1fr}header a:not(.brand):not(.lang){font-size:14px}header .brand{width:calc(100% - 110px)}header .wrap{gap:2px 16px}header .lang{order:0}header .nav{order:1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<a class="brand" href="#"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="#6366f1" d="M16 1.5 28.6 8.7v14.6L16 30.5 3.4 23.3V8.7z"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" d="M16 8l8 13.5H8z"/></svg> GameTable</a>
+<a class="nav" href="#tavern">Para tabernas</a><a class="nav" href="#home">En casa</a><a class="nav" href="#install">Instalar</a><a class="nav" href="#help">Ayuda</a>
+<a class="nav" href="https://mnavas.github.io/">Desarrollador</a><a class="nav" href="https://github.com/mnavas/gametable">GitHub</a>
+<a class="lang" href="../" hreflang="en" lang="en">English</a>
+</div></header>
+<main>
+<div class="hero"><div class="wrap">
+<h1>Tu tele es la mesa de&nbsp;juego</h1>
+<p class="lead">Acuesta la tele o cuélgala en la pared. El mapa aparece a medida que los héroes lo exploran, y cada jugador entra desde su teléfono escaneando un código.</p>
+<div class="go"><a class="btn" href="#install">Instalar gratis</a><a class="btn ghost" href="#tavern">Tengo una taberna o un club</a></div>
+<ul class="facts"><li>Gratis y de código abierto</li><li>Jugadores sin cuenta</li><li>En tu computadora</li><li>Español e inglés</li></ul>
+<figure><div class="tv"><img src="../assets/site/tv-es.jpg" alt="Una tele con el mapa de una cueva, cuatro héroes y tres ratas gigantes, el orden de turnos arriba y una tirada en la esquina" width="1280" height="720"></div><figcaption>La tele durante un combate: de quién es el turno, la última tirada y el código para entrar.</figcaption></figure>
+</div></div>
+
+<section id="tavern"><div class="wrap">
+<h2>Una taberna donde cada mesa tiene partida</h2><p>Activa el modo taberna y nada empieza sin ti. Tú decides quién dirige partidas en tu local y en qué mesa.</p>
+<ol class="steps"><li><h3>Un DM pide una cuenta</h3><p>Ves quién es y la apruebas. También puedes ponerla en pausa cualquier día.</p></li><li><h3>Pide una mesa</h3><p>Privada para su propio grupo, o abierta a cualquiera. Tú eliges qué mesa y aceptas con un toque.</p></li><li><h3>La gente se sienta</h3><p>Las mesas abiertas salen en la tele de la entrada. Alguien escanea el código, elige un héroe y juega.</p></li><li><h3>Tú la cierras</h3><p>Y te queda la lista de mesas que dirigió cada DM, para que arregles cuentas a tu manera.</p></li></ol>
+<div class="two"><figure class=""><img src="../assets/site/tonight-es.jpg" alt="Las mesas de hoy, para la tele de la entrada" width="1280" height="520" loading="lazy"><figcaption>Las mesas de hoy, para la tele de la entrada</figcaption></figure><figure class="phone"><img src="../assets/site/house-es.jpg" alt="Quién pide, en el teléfono del dueño" width="780" height="1600" loading="lazy"><figcaption>Quién pide, en el teléfono del dueño</figcaption></figure></div>
+<p class="note">Los DM de confianza pueden saltarse el permiso. GameTable no maneja dinero: lo que cobres, si cobras, queda entre ustedes.</p>
+</div></section>
+
+<section id="home"><div class="wrap">
+<h2>En casa, abrir y jugar</h2><p>Sin permisos y sin nada que configurar. Viene una aventura lista, con su mapa, monstruos, notas y cuatro héroes.</p>
+<div class="feats"><div><i aria-hidden='true'>📺</i><h3>La tele muestra solo lo que descubrieron</h3><p>Todo lo explorado, una zona, o cuadros de una pulgada exacta para tus miniaturas. Compruébalo con una regla.</p></div><div><i aria-hidden='true'>📱</i><h3>Teléfonos en vez de papel</h3><p>Cada jugador tiene su héroe, sus dados, su turno y su botín. Sin instalar ninguna app.</p></div><div><i aria-hidden='true'>🌫</i><h3>Los secretos se quedan con el DM</h3><p>Los monstruos ocultos y sus datos nunca se envían a los jugadores. Descubres el mapa arrastrando.</p></div><div><i aria-hidden='true'>⚔</i><h3>Los combates no se frenan</h3><p>Orden de turnos, salud, estados y “¡Tu turno!” en el teléfono correcto.</p></div><div><i aria-hidden='true'>🖼</i><h3>Usa los mapas que ya tienes</h3><p>Suelta una imagen y dibuja un recuadro sobre unos cuadros: la cuadrícula encaja.</p></div><div><i aria-hidden='true'>🎲</i><h3>Tu sistema</h3><p>No trae reglas incluidas. Cualquier dado, cualquier ficha, cualquier juego.</p></div></div>
+<div class="two"><figure class=""><img src="../assets/site/dm-es.jpg" alt="El DM lo ve todo, en una laptop o una tableta" width="1180" height="820" loading="lazy"><figcaption>El DM lo ve todo, en una laptop o una tableta</figcaption></figure><figure class="phone"><img src="../assets/site/player-es.jpg" alt="El teléfono del jugador" width="780" height="1600" loading="lazy"><figcaption>El teléfono del jugador</figcaption></figure></div>
+</div></section>
+
+<section id="install"><div class="wrap">
+<h2>Instálalo</h2><p>La primera vez descarga unos GB. La primera cuenta es la que manda.</p>
+<div class="os">
+<div><h3>Windows 10 / 11</h3><ol><li>Instala <a href='https://www.docker.com/products/docker-desktop/'>Docker Desktop</a> y ábrelo una vez.</li><li><a class='btn small' href='https://github.com/mnavas/gametable/archive/refs/heads/main.zip'>Descargar para Windows</a></li><li>Clic derecho en el archivo, elige <b>Extraer todo</b> y pon la carpeta donde pueda quedarse.</li><li>Doble clic en <b>install.bat</b>. Si Windows dice que protegió tu PC, haz clic en <b>Más información</b> y luego en <b>Ejecutar de todas formas</b>.</li></ol></div>
+<div><h3>Mac</h3><ol><li>Instala <a href='https://www.docker.com/products/docker-desktop/'>Docker Desktop</a> y ábrelo una vez.</li><li>Abre <b>Terminal</b> (pulsa ⌘ Espacio y escribe su nombre), pega esto y pulsa Intro:<pre>curl -fsSL https://github.com/mnavas/gametable/archive/main.tar.gz | tar xz &amp;&amp; cd gametable-main &amp;&amp; ./gametable install</pre><button class="copy" type="button" data-done="Copiado">Copiar</button></li></ol></div>
+<div><h3>Linux</h3><ol><li>En una terminal (ofrece instalar Docker):<pre>git clone https://github.com/mnavas/gametable.git
+cd gametable
+./gametable install</pre><button class="copy" type="button" data-done="Copiado">Copiar</button></li></ol></div>
+</div>
+<p class="note"><b>Después:</b> en la misma carpeta, <code>./gametable start</code>, <code>stop</code>, <code>backup</code> y <code>update</code>. En Windows, escribe <code>cmd</code> en la barra de direcciones de la carpeta y quita el <code>./</code>. Los detalles están en la <a href='https://github.com/mnavas/gametable/blob/main/docs/installation.md'>guía de instalación</a> (en inglés).</p>
+<h3 style="margin-top:34px">Qué necesitas</h3><ul class="need"><li>Una computadora que quede encendida mientras juegan: Windows, Mac o Linux.</li><li>Una tele o un proyector. Lo más seguro es un cable HDMI desde una computadora; el navegador de algunas teles es muy antiguo.</li><li>Todos en el mismo Wi-Fi. Para preparar desde casa, cada DM usa su propio GameTable y lleva la aventura en un archivo.</li></ul>
+</div></section>
+
+<section id="help"><div class="wrap"><div class="band">
+<h2>¿Prefieres no hacerlo tú?</h2><p>GameTable es gratis y lo seguirá siendo. Si tu taberna o club quiere una mano, puedo instalarlo, alojarlo por ti o estar ahí cuando algo falle. Escríbeme y cuéntame de tu local.</p><a class="btn" href="mailto:warionv@gmail.com?subject=GameTable">Escribirme</a>
+</div></div></section>
+
+<section id="support"><div class="wrap">
+<h2>¿Les dio una buena noche?</h2><p>Es un proyecto personal. Si le sirve a tu grupo, puedes aportar.</p>
+<div class="give"><a class="btn ghost small" href="https://github.com/sponsors/mnavas">♥ GitHub Sponsors</a><a class="btn ghost small" href="https://paypal.me/warionv">PayPal</a></div>
+<details><summary>De Una · Banco Pichincha (Ecuador)</summary><img src="../assets/deuna-qr.png" alt="QR De Una, Banco Pichincha" loading="lazy"></details>
+</div></section>
+</main>
+<footer><div class="wrap">
+<nav><a href="https://github.com/mnavas/gametable/blob/main/docs/es/guia-de-la-casa.md">Guía de la casa y la tele</a><a href="https://github.com/mnavas/gametable/blob/main/docs/dm-guide.md">Guía del DM (inglés)</a><a href="https://github.com/mnavas/gametable/blob/main/docs/player-guide.md">Guía del jugador (inglés)</a><a href="https://github.com/mnavas/gametable/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/mnavas/gametable/issues">Issues</a></nav>
+<p>Licencia MIT. La aventura incluida es CC BY 4.0 y compatible con quinta edición.</p>
+</div></footer>
+<script>document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',()=>navigator.clipboard.writeText(b.previousElementSibling.textContent).then(()=>{const x=b.textContent;b.textContent=b.dataset.done;setTimeout(()=>b.textContent=x,1600)})))</script>
+</body>
+</html>

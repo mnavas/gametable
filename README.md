@@ -1,30 +1,28 @@
 # GameTable
 
-Self-hosted virtual tabletop (VTT) for tabletop RPGs — built with **D&D front and
-center**, and system-agnostic enough to run just about any game (free-form stat blocks,
-any dice formula, a grid scale you set — there's no rules engine in the way). In the
-spirit of Owlbear Rodeo, but you run it on your own server. Each Dungeon Master gets an
-account and keeps their campaigns, maps, creature library, notes, and gallery private.
-Players join a campaign through a share link (no account needed), see the fog-obscured
-map with live tokens, click tokens for public info, view handouts the DM pushes, and
-roll dice in a shared log (publicly or silently).
+**Your TV is the game table.** GameTable puts the map on a TV or projector as the heroes explore it, and
+players join from their phones by scanning a code, with no account. It is free, runs on your own computer,
+and works in a home, a game tavern or a club. In English and Spanish.
 
-![The DM's view of a session](assets/screenshots/dm-session.png)
+![The TV during a fight](assets/site/tv-en.jpg)
 
-**Website:** https://mnavas.github.io/gametable/ · **Docs:** [installation](docs/installation.md)
-· [DM guide](docs/dm-guide.md) · [player guide](docs/player-guide.md) · [architecture](docs/architecture.md)
+**Website:** https://mnavas.github.io/gametable/ · [en español](https://mnavas.github.io/gametable/es/)
 
-## Status
+Built with D&D in mind, but no rules are built in: free-form stat blocks, any dice formula, any system.
 
-Working app. Backend (auth, campaigns, maps + fog, tokens, creatures with
-public/hidden stats & images, notes, gallery handouts, share links, dice,
-WebSocket snapshot + presence) and web client (DM dashboard, map canvas, creature
-editor, player view) are built and tested; schema managed by Alembic.
+## What it does
 
-## Stack
+- **The TV**: everything explored, one area, or squares exactly one inch wide for miniatures.
+- **The DM**, on a laptop or tablet: maps and fog, hidden monsters, notes, handouts, cards for loot and
+  quests, turn order, health and conditions, dice in the open or in secret.
+- **Players**, on their phones: their hero, dice, turn, pack and handouts.
+- **The house**: approve who can be a DM. In **tavern mode**, nobody sits down until you accept the table.
+  [House and TV guide](docs/house-guide.md) · [en español](docs/es/guia-de-la-casa.md)
+- **Secrets stay on the server**: hidden stats and monsters in the fog are never sent to players. (The map
+  picture itself is, and the fog is drawn over it. Someone who digs in their browser can find it.)
+- **A ready adventure**, The Sunless Shrine, in English and Spanish, with map, monsters, notes and four heroes.
 
-FastAPI + PostgreSQL + Next.js, in Docker (mirrors QuizBuilder). Realtime over
-native FastAPI WebSockets; hidden-vs-public content enforced in the API serializer.
+![Tables tonight, for the TV by the door](assets/site/tonight-en.jpg)
 
 ## Install
 
@@ -53,124 +51,14 @@ cd gametable
 ```
 
 Python and Git are optional: without them the installer downloads what it needs. Afterwards, in this folder: `./gametable start`,
-`stop`, `status`, `logs` and `update` (Windows: without the `./`).
+`stop`, `status`, `logs`, `backup`, `restore`, `password` and `update` (Windows: without the `./`).
 
-## Getting started (dev)
+## The TV
 
-```bash
-cp .env.example .env          # Windows: copy .env.example .env   (then edit JWT_SECRET)
-docker compose up --build     # db :5433, api :8001, web :3000
-```
+Open the address it prints, with `/tv` at the end, on the TV. In your campaign press **📺 Table screen** and
+type the code. The surest way is a computer on an HDMI cable: the browser inside some TVs is too old.
 
-- API docs: http://localhost:8001/docs
-- Web app: http://localhost:3000 — when it's ready the web container prints both links:
-
-  ```
-  GameTable is ready
-  On this computer:  http://localhost:3000
-  On your network:   http://192.168.1.20:3000   (players' phones, tablets, laptops)
-  ```
-
-  The network link appears once `HOST_LAN_IP` is set in `.env` (see below).
-- First registered account becomes the server admin.
-
-### Playing with phones and laptops at home
-
-`localhost` only works on the computer running GameTable. In **Invite players**, choose
-**📶 Other devices**: GameTable fills in this computer's home-network address
-(e.g. `192.168.1.20`), checks that it answers, and gives you the link plus a **QR code**
-players can scan. Docker can't see that address by itself, so either type it once and
-press **Save**, or put it in `.env` so it's always found:
-
-```bash
-HOST_LAN_IP=192.168.1.20      # find it with: hostname -I   (Mac: ipconfig getifaddr en0)
-```
-
-Nothing else to configure: a page opened at that address talks to the API on the same
-address, and the API accepts home-network addresses (192.168.x, 10.x, *.local). If a phone
-can't connect, check your firewall lets in ports 3000 and 8001.
-
-### Running it online
-
-Point a hostname at your server (ideally behind a reverse proxy with HTTPS), then in `.env`:
-
-```bash
-NEXT_PUBLIC_API_URL=https://api.game.example.com   # the API's public address
-CORS_ORIGINS=https://game.example.com              # the site's public address
-```
-
-Rebuild the web image after changing `NEXT_PUBLIC_API_URL` (it's baked in at build time).
-In **Invite players**, type `https://game.example.com` as the address and Save.
-
-The schema is managed by **Alembic**; `docker compose` runs `alembic upgrade head`
-before the API starts. For a non-Docker run, apply migrations first:
-
-```bash
-cd backend
-DATABASE_URL=postgresql+psycopg://gametable:gametable@localhost:5433/gametable \
-  alembic upgrade head
-```
-
-## Layout
-
-```
-backend/            FastAPI service
-  app/
-    models.py       SQLAlchemy domain (users, campaigns, maps, tokens, creatures,
-                    notes, gallery, seats, share_links, dice_rolls)
-    schemas.py      Role-aware DTOs — *DM (full) vs *Public (player-safe)
-    security.py     argon2 hashing, JWT, share tokens, dice roller
-    deps.py         DM auth + share-token (player) access gates
-    realtime.py     WebSocket hub — per-campaign fan-out + permission filter
-    storage.py      Public vs protected (DM-only) media buckets
-    bundle.py       Export/import a campaign as a .zip (+ `python -m app.bundle pack`)
-    routers/        auth, campaigns, maps, tokens, creatures, bestiary, notes,
-                    gallery, seats, player, uploads, ws, bundle
-    alembic/        Database migrations
-web/                Next.js (TypeScript) app
-  lib/              api.ts, useWS.ts, types.ts
-  components/       TableCanvas, DicePanel, CreatureEditor, NotesEditor,
-                    BestiaryBrowser, ui (toasts, modal, shortcuts sheet)
-  app/              login, register, campaigns/[id] (DM), play/[token] (player)
-content/adventures/ Ready-to-import adventures (incl. a free CC BY 4.0 one-shot)
-docs/               installation, dm-guide, player-guide, architecture, protocol, bundle format
-index.html          Landing page (GitHub Pages)
-```
-
-## Highlights
-
-- Self-hosted (Docker Compose / single box), multi-DM with secured login
-- Campaigns → maps, tokens, reusable creatures/NPCs/players, notes, gallery
-- Manual fog of war; players see only what the DM reveals
-- Public vs DM-only (hidden) creature stats and notes, enforced server-side
-- Shared **bestiary**: contribute a creature's public content for any DM to copy (hidden stats stay private)
-- Player share link → player view (map mode + handout/gallery mode)
-- Players **pick a character** from the shared link (taken ones lock out); they drag only their own token
-- Shared dice roller with public and private/silent rolls: build a roll by clicking dice,
-  a bonus stepper, mixed formulas (`2d6 + 1d4 + 3`), and named saved rolls ("Sword attack")
-- **Cards** for items, quests, spells and clues: the DM hands them out (party table or a
-  character's pack), players take and trade them and make their own; secret details like
-  a selling price stay with the DM
-- **Fights:** a turn order on top of the map (hidden monsters stay out of the players'
-  copy), players roll their own initiative and get "Your turn!", HP and conditions on
-  tokens (a monster's HP stays with the DM), pings and "look here", and dice on cards
-  that roll with a tap
-- Live WebSocket sync with server-side permission filtering
-- **Export / import a campaign as a `.zip`** — build it at home, run it at the table
-- A **free, ready-to-run one-shot** included (CC BY 4.0, SRD-only)
-
-![A player's Cards tab: their pack and the party table](assets/screenshots/cards.png)
-
-![A fight from a player's side: the turn order, "Your turn!", and their health in the side panel](assets/screenshots/combat.png)
-
-## A free adventure, included
-
-[`content/adventures/the-sunless-shrine/`](content/adventures/the-sunless-shrine) is a
-complete **Dungeons & Dragons 5e one-shot** (four 2nd-level PCs, ~2–3 hours) with an
-original battlemap, tokens, player handouts, SRD stat blocks, and full DM notes.
-Import `content/adventures/the-sunless-shrine.zip` (**Campaigns → Import bundle**) and
-run it. Text and art are **CC BY 4.0**; rules use the **SRD 5.1** under CC BY 4.0 —
-see the adventure's [NOTICE](content/adventures/the-sunless-shrine/NOTICE.md).
+If phones can't connect, let port 3000 through the computer's firewall.
 
 ## Keyboard shortcuts (DM view)
 
@@ -184,17 +72,36 @@ Press **?** in a session for the full sheet.
 | **Ctrl+Z** | Undo (fog, token moves, hide/show, removals, note deletes) |
 | **+ / − / 0** | Zoom in · out · fit the map |
 | **I** | Invite players (copy the table link) |
+| **T** | Aim the table screen (TV) |
 | **Alt** (while dragging) | Place a token without grid snap |
 | **Esc** | Deselect / back to the Select tool |
 
 ## Documentation
 
-- [Installation & self-hosting](docs/installation.md) — Docker, env, LAN/internet, backups
-- [DM guide](docs/dm-guide.md) — run a session end to end
-- [Player guide](docs/player-guide.md) — joining via the share link
-- [Bundle format](docs/BUNDLE_FORMAT.md) — export/import, and how to author a `.zip` by hand
+- [House and TV guide](docs/house-guide.md) ([español](docs/es/guia-de-la-casa.md)): taverns, clubs, the TV, backups
+- [DM guide](docs/dm-guide.md) and [player guide](docs/player-guide.md)
+- [Installation](docs/installation.md): settings, internet, backups
+- [Bundle format](docs/BUNDLE_FORMAT.md): write an adventure by hand
+- [Architecture](docs/architecture.md) and [WebSocket protocol](docs/WEBSOCKET_PROTOCOL.md): for contributors
 - [Changelog](CHANGELOG.md)
-- [Architecture](docs/architecture.md) and [WebSocket protocol](docs/WEBSOCKET_PROTOCOL.md) — for contributors
+
+## Working on it
+
+FastAPI, PostgreSQL and Next.js, in Docker.
+
+```bash
+cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # reloads as you edit
+cd web && npm run lint && npm run typecheck                                 # also finds missing Spanish
+python3 tools/build_site.py                                                 # the website
+```
+
+The API tests need a migrated PostgreSQL: see [the CI workflow](.github/workflows/ci.yml).
+
+## Help for taverns and clubs
+
+GameTable is free. If you'd rather not set it up yourself, I can install it, host it or support it:
+[write to me](mailto:warionv@gmail.com?subject=GameTable).
 
 ## Support
 
@@ -205,4 +112,5 @@ support it via [GitHub Sponsors](https://github.com/sponsors/mnavas),
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). The included adventure is CC BY 4.0 and uses rules from the SRD 5.1 (CC BY 4.0): see its
+[NOTICE](content/adventures/the-sunless-shrine/NOTICE.md).

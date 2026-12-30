@@ -8,8 +8,10 @@ with your players. If you haven't set up the server yet, start with the
 
 ## 1. Your account and campaigns
 
-- Open the web app and **register** (the first account on a fresh server becomes the
-  admin). Log in any time afterward.
+- Open the web app and **create your account**. The first one on a new server runs the house; after that
+  you may need the house code, or for the house to approve you.
+- In **Ready to play** there are adventures you can start at once. **📚 Share** on one of your campaigns
+  lets the other DMs here start their own copy.
 - From the dashboard, **create a campaign** — one per game/group. Everything below
   lives inside a campaign and is private to you.
 
@@ -41,8 +43,8 @@ Press **?** at any time for every keyboard shortcut.
   first map goes straight onto the table; later ones offer **Show it now**. Click any map
   in the Maps tab to switch scenes — the top bar confirms what players now see.
 - A square **grid** is drawn over the map, and tokens **snap** to it (hold **Alt** while
-  dragging to place freely). Grid size, colour, and the distance one square represents are
-  configurable per map.
+  dragging to place freely). If the picture already has squares, press **▦**, drag a box over exactly 5×5 of
+  them, and the grid lines up; then nudge it with the arrows and press **Save**.
 - **Fog of war:** players start seeing nothing. Press **R** (Reveal) and drag a rectangle
   to uncover an area; press **C** (Cover) and drag to hide an area again. The options bar
   also has **Reveal all** and **Cover all**. Every fog change can be undone with
@@ -236,6 +238,25 @@ pre-gens ready to claim.
 
 See the [player guide](player-guide.md) for what your players will see.
 
+### Walk-ins, or a tavern's table
+
+If you play somewhere with strangers around, turn on **Open to anyone who walks in** in **Invite
+players**: your table appears on the **Tables tonight** page.
+
+In a place with **tavern mode**, you ask for a table in the same spot: **my party** or **open to
+players**, when, and how many of you. Players can't come in until the house says yes; those who already
+have your link just wait, and the game opens by itself.
+
+### The TV as the table
+
+Press **📺 Table screen** and type the code the TV shows at `/tv`. **T** moves what it shows. Everything
+else is in the [house and TV guide](house-guide.md).
+
+### On a tablet
+
+Under 1100 pixels wide the library and the dice become drawers, opened from the buttons at the bottom.
+Pinch to zoom.
+
 ## 11. Take your game anywhere (export / import)
 
 A whole campaign — maps, fog, tokens, your creature library (hidden stats and all),
@@ -251,9 +272,7 @@ notes, and gallery — can travel as a single `.zip` **bundle**.
 This is how you prep at home and run at the table: build it on your home server,
 export, and import on the laptop at game night.
 
-**Try the included one-shot:** on the Campaigns page click **Add The Sunless Shrine**
-(it downloads the bundle from GitHub), or import `content/adventures/the-sunless-shrine.zip`
-from the repo yourself, for a complete, ready-to-run adventure. You can also **hand-author** a bundle
+**Try the included one-shot:** it is in **Ready to play**, in English and in Spanish. You can also **hand-author** a bundle
 (or edit that one) — the layout is documented in the [bundle format](BUNDLE_FORMAT.md).
 
 ---
@@ -279,6 +298,8 @@ from the repo yourself, for a complete, ready-to-run adventure. You can also **h
 | Hand out loot or a quest | Cards tab → hover the card → **👥 Table**, or open it → **Give to** |
 | Keep a price secret | Open the card → click 👁 next to the detail so it shows 🔒 |
 | Roll behind the screen | Dice → **🤫 Secret**, then roll |
+| Put the map on a TV | **📺 Table screen** → type its code |
+| Line up the grid | **▦** → drag a box over 5×5 squares |
 | Let players in | **Invite players** → **Copy**, send the link |
 | Let players run their own PCs | Send the link; they pick a character when they arrive |
 | Free a character a player grabbed | At the table → hover the character → **Free** |

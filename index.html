@@ -1,580 +1,114 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GameTable — Self-hosted virtual tabletop for D&amp;D &amp; tabletop RPGs</title>
-  <meta name="description" content="Run your own virtual tabletop for D&amp;D and any tabletop RPG on your own server. Maps with fog of war, tokens with custom art, free-form public &amp; hidden stats, any dice formula, a share-link player view, and rolls everyone can watch — or make in secret. Free and open source." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --indigo:      #6366F1;
-      --indigo-dark: #4F46E5;
-      --indigo-pale: #EEF0FF;
-      --amber:       #F0B429;
-      --gray-50:     #FAFAFB;
-      --gray-100:    #F3F3F5;
-      --gray-200:    #E6E5EA;
-      --gray-400:    #A5A3AE;
-      --gray-600:    #56545F;
-      --gray-700:    #413F49;
-      --gray-800:    #2A2833;
-      --gray-900:    #15141C;
-      --white:       #FFFFFF;
-      --radius:      12px;
-    }
-
-    html { scroll-behavior: smooth; }
-    body { font-family: 'Inter', sans-serif; color: var(--gray-800); background: var(--white); line-height: 1.6; }
-
-    /* ── NAV ── */
-    nav { position: sticky; top: 0; z-index: 100; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--gray-200); }
-    .nav-inner { padding: 0 2rem; height: 60px; display: flex; align-items: center; justify-content: space-between; }
-    .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; }
-    .nav-brand span { font-size: 1.15rem; font-weight: 700; color: var(--indigo); }
-    .nav-links { display: flex; align-items: center; gap: 2rem; }
-    .nav-links a { text-decoration: none; font-size: 0.875rem; font-weight: 500; color: var(--gray-600); transition: color 0.15s; }
-    .nav-links a:hover { color: var(--gray-900); }
-    .nav-hamburger { display: none; background: none; border: none; cursor: pointer; padding: 6px; color: var(--gray-800); flex-direction: column; gap: 5px; align-items: center; justify-content: center; }
-    .nav-hamburger span { display: block; width: 22px; height: 2px; background: currentColor; border-radius: 2px; transition: transform 0.2s, opacity 0.2s; }
-    .nav-hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
-    .nav-hamburger.open span:nth-child(2) { opacity: 0; }
-    .nav-hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
-    .nav-mobile { display: none; flex-direction: column; background: var(--white); border-top: 1px solid var(--gray-200); padding: 1rem 1.5rem 1.25rem; gap: 0; }
-    .nav-mobile.open { display: flex; }
-    .nav-mobile a { text-decoration: none; font-size: 0.95rem; font-weight: 500; color: var(--gray-700); padding: 0.7rem 0; border-bottom: 1px solid var(--gray-100); transition: color 0.15s; }
-    .nav-mobile a:last-of-type { border-bottom: none; }
-    .nav-mobile a:hover { color: var(--indigo); }
-    .nav-mobile .btn { margin-top: 0.75rem; justify-content: center; width: 100%; }
-
-    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 1.25rem; border-radius: 8px; font-size: 0.875rem; font-weight: 600; text-decoration: none; transition: all 0.15s; border: none; cursor: pointer; }
-    .btn-primary { background: var(--indigo); color: var(--white); }
-    .btn-primary:hover { background: var(--indigo-dark); }
-    .btn-outline { background: transparent; color: var(--gray-800); border: 1.5px solid var(--gray-200); }
-    .btn-outline:hover { border-color: var(--indigo); color: var(--indigo); }
-
-    /* ── HERO ── */
-    .hero { background: linear-gradient(160deg, var(--indigo-pale) 0%, var(--white) 55%); padding: 5rem 2rem 4rem; text-align: center; }
-    .hero-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--indigo-pale); border: 1px solid #6366F155; color: var(--indigo-dark); font-size: 0.8rem; font-weight: 600; padding: 4px 12px; border-radius: 999px; margin-bottom: 1.5rem; }
-    .hero h1 { font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; line-height: 1.15; color: var(--gray-900); max-width: 800px; margin: 0 auto 1.25rem; }
-    .hero h1 .highlight { color: var(--indigo); }
-    .hero p { font-size: 1.125rem; color: var(--gray-600); max-width: 620px; margin: 0 auto 2.5rem; }
-    .hero-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
-    .hero-actions .btn { padding: 0.75rem 1.75rem; font-size: 1rem; }
-    .hero-meta { margin-top: 2.5rem; font-size: 0.8rem; color: var(--gray-400); display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap; }
-
-    /* table mock */
-    .table-shot { display: block; width: 100%; height: auto; }
-    .table-mock { margin: 3rem auto 0; max-width: 960px; background: #1a1922; border-radius: var(--radius); box-shadow: 0 24px 70px rgba(30,25,70,0.28); border: 1px solid #2c2a38; overflow: hidden; }
-    .table-bar { display: flex; align-items: center; gap: 8px; padding: 0.6rem 0.9rem; background: #141320; border-bottom: 1px solid #2c2a38; }
-    .table-bar .dot { width: 11px; height: 11px; border-radius: 50%; }
-    .table-bar .dot.r { background: #ff5f57; } .table-bar .dot.y { background: #febc2e; } .table-bar .dot.g { background: #28c840; }
-    .table-bar .title { margin-left: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #8b899a; }
-    .table-body { display: grid; grid-template-columns: 1fr 150px; }
-    .map { position: relative; aspect-ratio: 16 / 10; background:
-        repeating-linear-gradient(0deg, transparent, transparent 34px, rgba(255,255,255,0.05) 34px, rgba(255,255,255,0.05) 35px),
-        repeating-linear-gradient(90deg, transparent, transparent 34px, rgba(255,255,255,0.05) 34px, rgba(255,255,255,0.05) 35px),
-        radial-gradient(circle at 60% 55%, #3a5a40 0%, #2a3b2f 45%, #1d2a22 100%); }
-    .fog { position: absolute; inset: 0; pointer-events: none; background:
-        radial-gradient(ellipse 46% 58% at 52% 50%,
-          rgba(8,8,14,0) 0%, rgba(8,8,14,0) 40%,
-          rgba(8,8,14,0.55) 55%, rgba(8,8,14,0.95) 74%, rgba(8,8,14,0.97) 100%); }
-    .token { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #0008; display:flex; align-items:center; justify-content:center; font-size:0.7rem; font-weight:700; color:#fff; box-shadow:0 2px 6px #0006; }
-    .t-pc1 { left: 40%; top: 42%; background: #4c6ef5; }
-    .t-pc2 { left: 50%; top: 54%; background: #37b24d; }
-    .t-npc { left: 62%; top: 38%; background: #e8590c; }
-    .t-hidden { left: 70%; top: 60%; background: #868e96; border-style: dashed; border-color: #ff6b6b; opacity: 0.85; }
-    .table-rail { background: #201e2a; border-left: 1px solid #2c2a38; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.7rem; }
-    .rail-label { font-size: 0.6rem; color: #8b899a; font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.06em; }
-    .roll { background: #2a2838; border-radius: 7px; padding: 0.4rem 0.55rem; font-size: 0.72rem; color: #d4d4de; display:flex; justify-content: space-between; }
-    .roll b { color: var(--amber); }
-    .roll .silent { color:#8b899a; }
-    .viewer { display:flex; align-items:center; gap:6px; font-size:0.72rem; color:#c8c8d2; }
-    .viewer .d { width:9px; height:9px; border-radius:50%; }
-    .table-caption { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #8b899a; text-align: center; padding: 0.7rem; border-top: 1px solid #2c2a38; }
-
-    /* ── SECTION ── */
-    .section { padding: 5rem 2rem; }
-    .section-inner { max-width: 1100px; margin: 0 auto; }
-    .section-label { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--indigo); margin-bottom: 0.75rem; }
-    .section-title { font-size: clamp(1.5rem, 3vw, 2.25rem); font-weight: 800; color: var(--gray-900); line-height: 1.2; margin-bottom: 1rem; }
-    .section-sub { font-size: 1rem; color: var(--gray-600); max-width: 620px; }
-
-    /* ── FEATURES ── */
-    .features { background: var(--gray-50); }
-    .feature-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; margin-top: 3rem; }
-    .feature-card { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 1.75rem; transition: box-shadow 0.2s, border-color 0.2s; }
-    .feature-card:hover { box-shadow: 0 4px 20px rgba(99,102,241,0.1); border-color: var(--indigo); }
-    .feature-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--indigo-pale); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; margin-bottom: 1rem; }
-    .feature-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 0.5rem; }
-    .feature-card p { font-size: 0.9rem; color: var(--gray-600); line-height: 1.6; }
-
-    /* ── HOW IT WORKS ── */
-    .how { background: var(--white); }
-    .how-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2rem; margin-top: 3rem; }
-    .how-step { display: flex; gap: 1.25rem; }
-    .how-num { width: 36px; height: 36px; border-radius: 50%; background: var(--indigo); color: var(--white); font-weight: 700; font-size: 0.875rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .how-step h3 { font-size: 1rem; font-weight: 700; margin-bottom: 0.4rem; }
-    .how-step p { font-size: 0.9rem; color: var(--gray-600); line-height: 1.6; }
-
-    /* ── ENGINE (dark) ── */
-    .engine { background: var(--gray-900); }
-    .engine .section-label { color: var(--amber); }
-    .engine .section-title { color: var(--white); }
-    .engine .section-sub { color: var(--gray-400); }
-    .engine-table { margin-top: 3rem; width: 100%; border-collapse: collapse; background: rgba(255,255,255,0.03); border-radius: var(--radius); overflow: hidden; }
-    .engine-table th, .engine-table td { padding: 0.9rem 1.25rem; text-align: left; font-size: 0.9rem; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    .engine-table th { color: var(--gray-400); font-weight: 600; width: 32%; }
-    .engine-table td { color: #E6E5EA; }
-    .engine-table tr:last-child th, .engine-table tr:last-child td { border-bottom: none; }
-    .engine-note { margin-top: 1.5rem; color: var(--gray-400); font-size: 0.85rem; }
-
-    /* ── INSTALL ── */
-    .install { background: var(--gray-50); }
-    .code-block { background: #0D1117; border: 1px solid #30363D; border-radius: var(--radius); padding: 1.5rem 1.75rem; margin-top: 2.5rem; overflow-x: auto; }
-    .code-block pre { font-family: 'JetBrains Mono', monospace; font-size: 0.875rem; line-height: 1.7; color: #E6EDF3; }
-    .code-block .cm { color: #8B949E; }
-
-    /* ── CONTRIBUTE ── */
-    .contribute { background: var(--white); }
-    .contribute-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem; margin-top: 3rem; }
-    .contribute-card { background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 1.5rem; transition: box-shadow 0.2s, border-color 0.2s; }
-    .contribute-card:hover { box-shadow: 0 4px 16px rgba(99,102,241,0.1); border-color: var(--indigo); }
-    .contribute-card .icon { font-size: 1.75rem; margin-bottom: 0.75rem; }
-    .contribute-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 0.4rem; }
-    .contribute-card p { font-size: 0.875rem; color: var(--gray-600); line-height: 1.6; margin-bottom: 1rem; }
-    .contribute-card a { font-size: 0.875rem; font-weight: 600; color: var(--indigo); text-decoration: none; }
-    .contribute-card a:hover { text-decoration: underline; }
-
-    /* ── SUPPORT ── */
-    .support { background: var(--gray-50); }
-    .support-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; margin-top: 3rem; }
-    @media (max-width: 768px) { .support-inner { grid-template-columns: 1fr; } }
-    .support-text h2 { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 800; line-height: 1.25; margin-bottom: 1rem; }
-    .support-text p { font-size: 0.95rem; color: var(--gray-600); line-height: 1.7; margin-bottom: 1rem; }
-    .donate-card { background: var(--white); border: 1.5px solid var(--gray-200); border-radius: var(--radius); padding: 2rem; }
-    .donate-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 1.25rem; }
-    .donate-options { display: flex; flex-direction: column; gap: 0.75rem; }
-    .donate-btn { display: flex; align-items: center; gap: 12px; padding: 0.875rem 1.25rem; border-radius: 10px; text-decoration: none; font-size: 0.875rem; font-weight: 600; transition: opacity 0.15s; border: none; cursor: pointer; }
-    .donate-btn:hover { opacity: 0.88; }
-    .donate-btn-github { background: #24292F; color: var(--white); }
-    .donate-btn-paypal { background: #003087; color: var(--white); }
-    .donate-btn-icon { font-size: 1.1rem; }
-    .donate-btn-text { display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
-    .donate-btn-text small { font-size: 0.75rem; font-weight: 400; opacity: 0.75; }
-    .deuna-btn { display: flex; align-items: center; gap: 0.75rem; background: #1a1a2e; color: var(--white); border: none; border-radius: 10px; padding: 0.875rem 1.25rem; cursor: pointer; width: 100%; font-family: 'Inter', sans-serif; font-size: 0.875rem; font-weight: 600; transition: opacity 0.15s; }
-    .deuna-btn:hover { opacity: 0.85; }
-    .deuna-btn-icon { font-size: 1.2rem; flex-shrink: 0; }
-    .deuna-btn-text { display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
-    .deuna-btn-text small { font-size: 0.75rem; font-weight: 400; opacity: 0.75; }
-
-    .modal-overlay { display: none; position: fixed; inset: 0; z-index: 999; background: rgba(0,0,0,0.65); align-items: center; justify-content: center; }
-    .modal-overlay.open { display: flex; }
-    .modal-box { background: var(--white); border-radius: 20px; padding: 2rem; max-width: 340px; width: 90%; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.25); }
-    .modal-box h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem; }
-    .modal-box p { font-size: 0.85rem; color: var(--gray-600); margin-bottom: 1rem; }
-    .modal-box img { width: 100%; max-width: 260px; border-radius: 12px; }
-    .modal-close { display: block; margin: 1rem auto 0; padding: 0.5rem 1.5rem; background: var(--gray-100); border: none; border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 0.875rem; font-weight: 600; cursor: pointer; color: var(--gray-700); }
-    .modal-close:hover { background: var(--gray-200); }
-
-    /* ── OPEN SOURCE ── */
-    .opensource { background: var(--indigo); }
-    .opensource .section-title { color: var(--white); }
-    .opensource .section-sub { color: rgba(255,255,255,0.9); max-width: 640px; margin: 0 auto; }
-    .license-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35); color: var(--white); font-size: 0.8rem; font-weight: 600; padding: 5px 14px; border-radius: 999px; margin-bottom: 1.5rem; }
-    .opensource .btn-white { background: var(--white); color: var(--indigo-dark); font-weight: 700; padding: 0.875rem 2rem; font-size: 1rem; border-radius: 8px; text-decoration: none; display: inline-block; margin-top: 2rem; transition: opacity 0.15s; }
-    .opensource .btn-white:hover { opacity: 0.9; }
-
-    /* ── FOOTER ── */
-    footer { background: var(--gray-900); padding: 3rem 2rem; text-align: center; }
-    footer .footer-brand { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 1rem; }
-    footer .footer-brand span { font-size: 1rem; font-weight: 700; color: var(--indigo); }
-    footer p { font-size: 0.8rem; color: var(--gray-400); margin-top: 0.5rem; }
-    footer nav { margin-top: 1.5rem; display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; background: none; border: none; position: static; }
-    footer nav a { font-size: 0.8rem; color: var(--gray-400); text-decoration: none; }
-    footer nav a:hover { color: var(--white); }
-
-    /* ── RESPONSIVE ── */
-    @media (max-width: 768px) {
-      .nav-inner { padding: 0 1.25rem; }
-      .nav-links { display: none; }
-      .nav-hamburger { display: flex; }
-      .hero { padding: 4rem 1.25rem 3rem; }
-      .section { padding: 3.5rem 1.25rem; }
-      .table-body { grid-template-columns: 1fr; }
-      .table-rail { flex-direction: row; flex-wrap: wrap; }
-      .engine-table th, .engine-table td { padding: 0.7rem 0.9rem; font-size: 0.8rem; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameTable: your TV is the game table</title>
+<meta name="description" content="Free software that puts D&D and other tabletop RPG maps on your TV. Players join from their phones with no account. For homes, game taverns and clubs, on your own computer.">
+<link rel="canonical" href="https://mnavas.github.io/gametable/">
+<link rel="alternate" hreflang="en" href="https://mnavas.github.io/gametable/"><link rel="alternate" hreflang="es" href="https://mnavas.github.io/gametable/es/"><link rel="alternate" hreflang="x-default" href="https://mnavas.github.io/gametable/">
+<meta property="og:type" content="website"><meta property="og:title" content="GameTable: your TV is the game table"><meta property="og:description" content="Free software that puts D&D and other tabletop RPG maps on your TV. Players join from their phones with no account. For homes, game taverns and clubs, on your own computer."><meta property="og:image" content="https://mnavas.github.io/gametable/assets/site/tv-en.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121118">
+<link rel="icon" href="web/app/icon.svg" type="image/svg+xml">
+<style>
+*,*::before,*::after{box-sizing:border-box}body,h1,h2,h3,p,ol,ul,figure{margin:0;padding:0}
+:root{--bg:#121118;--card:#1c1b25;--line:#33313f;--text:#f3f1ec;--soft:#b9b5c4;--gold:#f0b429;--ink:#15141c}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+a{color:var(--gold)}.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+h1,h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;line-height:1.12;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(38px,6.4vw,72px)}h2{font-size:clamp(29px,4vw,44px)}h3{font-size:18px;line-height:1.35}
+header{position:sticky;top:0;z-index:5;background:#121118ee;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:6px 22px;min-height:62px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+header a{color:var(--text);text-decoration:none;font-size:15px;padding:5px 0}header a:hover{color:var(--gold)}
+.brand{font-weight:750;font-size:18px!important;margin-right:auto;display:flex;align-items:center;gap:9px}
+.lang{border:1px solid var(--line);border-radius:8px;padding:4px 11px!important}
+.btn{display:inline-block;background:var(--gold);color:var(--ink)!important;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:12px;border:0;font-size:17px;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}.btn.ghost{background:transparent;color:var(--text)!important;box-shadow:inset 0 0 0 1.5px #5b5868}.btn.small{padding:9px 16px;font-size:15px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
+.hero{padding:clamp(44px,7vw,86px) 0 0;text-align:center}.hero .lead{max-width:680px;margin:20px auto 28px;font-size:clamp(18px,2vw,21px);color:var(--soft)}
+.go{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.facts{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 26px;margin:26px 0 40px;color:var(--soft);font-size:15px}
+.facts li::before{content:"✓ ";color:var(--gold);font-weight:700}
+.tv{max-width:980px;margin:0 auto;padding:14px 14px 18px;background:#050507;border-radius:18px;box-shadow:0 0 0 1px var(--line),0 40px 120px -30px #6366f166}
+img{display:block;width:100%;height:auto}.tv img{border-radius:6px}figcaption{color:var(--soft);font-size:15px;margin-top:12px;text-align:center}
+section{padding:clamp(64px,9vw,112px) 0 0}section>.wrap>p{max-width:680px;margin-top:14px;color:var(--soft);font-size:18.5px}
+.two{display:grid;grid-template-columns:minmax(0,2.7fr) minmax(0,1fr);gap:26px;align-items:center;margin-top:38px}
+.two img{border-radius:14px;box-shadow:0 0 0 1px var(--line)}.phone img{border-radius:26px}.phone{max-width:290px;width:100%;margin:0 auto}
+.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:26px;margin-top:38px}
+.steps li{counter-increment:s;border-top:2px solid var(--gold);padding-top:14px}.steps h3::before{content:counter(s) ". ";color:var(--gold)}
+.steps p,.feats p{color:var(--soft);margin-top:6px;font-size:16px}
+section>.wrap>p.note{font-size:16px;margin-top:30px}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:30px 34px;margin-top:44px}.feats i{font-style:normal;font-size:25px}
+.need{margin:22px 0 0 20px;max-width:740px;color:var(--soft)}.need li{margin-top:9px;padding-left:5px}
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:32px}.os>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0;font-size:16px}
+.os ol{margin:14px 0 0 20px}.os li{margin-bottom:11px;padding-left:4px}
+pre{background:#0a0a0e;border:1px solid var(--line);border-radius:10px;padding:13px;margin-top:9px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.copy{margin-top:7px;background:#34323f;color:var(--text);border:0;border-radius:8px;padding:8px 16px;font:600 14px system-ui,sans-serif;cursor:pointer}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:#25232e;padding:1px 6px;border-radius:5px}
+.band{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(26px,5vw,54px)}.band p{color:var(--soft);max-width:640px;margin:14px 0 24px;font-size:18px}
+.give{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+details{margin-top:14px;color:var(--soft)}details img{width:220px;margin-top:12px;border-radius:12px;background:#fff;padding:8px}summary{cursor:pointer}
+footer{margin-top:clamp(64px,9vw,112px);border-top:1px solid var(--line);padding:30px 0 46px;color:var(--soft);font-size:15px}footer nav{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:12px}
+@media(max-width:760px){.two{grid-template-columns:1fr}header a:not(.brand):not(.lang){font-size:14px}header .brand{width:calc(100% - 110px)}header .wrap{gap:2px 16px}header .lang{order:0}header .nav{order:1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
 </head>
 <body>
+<header><div class="wrap">
+<a class="brand" href="#"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="#6366f1" d="M16 1.5 28.6 8.7v14.6L16 30.5 3.4 23.3V8.7z"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" d="M16 8l8 13.5H8z"/></svg> GameTable</a>
+<a class="nav" href="#tavern">For taverns</a><a class="nav" href="#home">At home</a><a class="nav" href="#install">Install</a><a class="nav" href="#help">Help</a>
+<a class="nav" href="https://mnavas.github.io/">Developer</a><a class="nav" href="https://github.com/mnavas/gametable">GitHub</a>
+<a class="lang" href="es/" hreflang="es" lang="es">Español</a>
+</div></header>
+<main>
+<div class="hero"><div class="wrap">
+<h1>Your TV is the game&nbsp;table</h1>
+<p class="lead">Lay the TV down, or hang it on the wall. The map appears as the heroes explore it, and each player joins from their phone by scanning a code.</p>
+<div class="go"><a class="btn" href="#install">Install it free</a><a class="btn ghost" href="#tavern">I run a tavern or club</a></div>
+<ul class="facts"><li>Free and open source</li><li>No accounts for players</li><li>Runs on your computer</li><li>English and Spanish</li></ul>
+<figure><div class="tv"><img src="assets/site/tv-en.jpg" alt="A TV showing a cave map with four heroes and three giant rats, the turn order on top and a dice roll in the corner" width="1280" height="720"></div><figcaption>The TV during a fight: whose turn it is, the last roll, and the code to join.</figcaption></figure>
+</div></div>
 
-<!-- NAV -->
-<nav>
-  <div class="nav-inner">
-    <a href="#" class="nav-brand"><span>🎲 GameTable</span></a>
-    <div class="nav-links">
-      <a href="#features">Features</a>
-      <a href="#how">How it works</a>
-      <a href="#selfhost">Self-host</a>
-      <a href="https://github.com/mnavas/gametable/blob/main/docs/dm-guide.md">Docs</a>
-      <a href="#support">Support</a>
-      <a href="https://mnavas.github.io/">Developer</a>
-      <a href="https://github.com/mnavas/gametable" target="_blank" class="btn btn-primary">GitHub</a>
-    </div>
-    <button class="nav-hamburger" id="nav-toggle" aria-label="Open menu" onclick="toggleNav()"><span></span><span></span><span></span></button>
-  </div>
-  <div class="nav-mobile" id="nav-mobile">
-    <a href="#features" onclick="closeNav()">Features</a>
-    <a href="#how" onclick="closeNav()">How it works</a>
-    <a href="#selfhost" onclick="closeNav()">Self-host</a>
-    <a href="https://github.com/mnavas/gametable/blob/main/docs/dm-guide.md" onclick="closeNav()">Docs</a>
-    <a href="#support" onclick="closeNav()">Support</a>
-    <a href="https://mnavas.github.io/">Developer</a>
-    <a href="https://github.com/mnavas/gametable" target="_blank" class="btn btn-primary">GitHub</a>
-  </div>
-</nav>
+<section id="tavern"><div class="wrap">
+<h2>A tavern where every table has a game</h2><p>Turn on tavern mode and nothing starts without you. You decide who runs games in your place, and at which table.</p>
+<ol class="steps"><li><h3>A DM asks for an account</h3><p>You see who it is and approve it. You can also pause it any day.</p></li><li><h3>They ask for a table</h3><p>A private table for their own party, or one open to anybody. You pick which table and accept with one tap.</p></li><li><h3>People sit down</h3><p>Open tables show on the TV by the door. Someone scans the code, picks a hero and plays.</p></li><li><h3>You close it</h3><p>And you keep a list of the tables each DM ran, so you can settle things your way.</p></li></ol>
+<div class="two"><figure class=""><img src="assets/site/tonight-en.jpg" alt="Tonight's tables, for the TV by the door" width="1280" height="520" loading="lazy"><figcaption>Tonight's tables, for the TV by the door</figcaption></figure><figure class="phone"><img src="assets/site/house-en.jpg" alt="Who is asking, on the owner's phone" width="780" height="1600" loading="lazy"><figcaption>Who is asking, on the owner's phone</figcaption></figure></div>
+<p class="note">DMs you trust can skip the asking. GameTable handles no money: what you charge, if anything, is between you and them.</p>
+</div></section>
 
-<!-- HERO -->
-<section class="hero">
-  <div class="hero-badge">🎲 Open source · Self-hosted · Any system</div>
-  <h1>Your table, <span class="highlight">your server</span></h1>
-  <p>A virtual tabletop you run yourself — built with D&amp;D front and center, and flexible enough for just about any tabletop RPG. Maps with fog of war, tokens with custom art, free-form stat blocks, hidden info only you can see, dice in any formula, and a share link that drops your players straight into the scene. No subscriptions, no accounts for players, your data stays yours.</p>
-  <div class="hero-actions">
-    <a href="https://github.com/mnavas/gametable" class="btn btn-primary">⬇ Get it on GitHub</a>
-    <a href="#selfhost" class="btn btn-outline">🖥 Self-host in minutes</a>
-    <a href="https://github.com/mnavas/gametable/blob/main/docs/dm-guide.md" class="btn btn-outline">Read the docs</a>
-  </div>
-  <div class="hero-meta">
-    <span>🗺 Fog of war</span>
-    <span>🎭 Public &amp; hidden stats</span>
-    <span>🔗 Share-link players</span>
-    <span>🎲 Public &amp; silent rolls</span>
-  </div>
+<section id="home"><div class="wrap">
+<h2>At home, open it and play</h2><p>No approvals and nothing to set up. A ready adventure is included, with its map, monsters, notes and four heroes.</p>
+<div class="feats"><div><i aria-hidden='true'>📺</i><h3>The TV shows only what they found</h3><p>Everything explored, one area, or squares exactly one inch wide for your miniatures. Check it with a ruler.</p></div><div><i aria-hidden='true'>📱</i><h3>Phones instead of paper</h3><p>Each player has their hero, their dice, their turn and their loot. No app to install.</p></div><div><i aria-hidden='true'>🌫</i><h3>Secrets stay with the DM</h3><p>Hidden monsters and their stats are never sent to the players. You uncover the map by dragging.</p></div><div><i aria-hidden='true'>⚔</i><h3>Fights keep moving</h3><p>Turn order, health, conditions, and “Your turn!” on the right phone.</p></div><div><i aria-hidden='true'>🖼</i><h3>Use the maps you have</h3><p>Drop in a picture and draw a box over a few squares: the grid lines up.</p></div><div><i aria-hidden='true'>🎲</i><h3>Your system</h3><p>There are no rules built in. Any dice, any stat block, any game.</p></div></div>
+<div class="two"><figure class=""><img src="assets/site/dm-en.jpg" alt="The DM sees everything, on a laptop or a tablet" width="1180" height="820" loading="lazy"><figcaption>The DM sees everything, on a laptop or a tablet</figcaption></figure><figure class="phone"><img src="assets/site/player-en.jpg" alt="The player's phone" width="780" height="1600" loading="lazy"><figcaption>The player's phone</figcaption></figure></div>
+</div></section>
 
-  <div class="table-mock" aria-label="GameTable session preview">
-    <div class="table-bar">
-      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-      <span class="title">GameTable — The Sunless Shrine · DM view</span>
-    </div>
-    <img class="table-shot" src="assets/screenshots/dm-session.png" alt="The DM's view of a GameTable session: library on the left, the fogged battle map with a selected hidden spider token in the middle, players and dice on the right" width="1280" height="800" loading="lazy" />
-    <div class="table-caption">The DM sees everything · <a href="assets/screenshots/player-view.png">players see only what you reveal</a> · <a href="assets/screenshots/cards.png">pass cards around</a> · <a href="assets/screenshots/combat.png">and know whose turn it is</a></div>
-  </div>
-</section>
-
-<!-- FEATURES -->
-<section class="section features" id="features">
-  <div class="section-inner">
-    <div class="section-label">Features</div>
-    <h2 class="section-title">Everything you need at the table</h2>
-    <p class="section-sub">Focused on the in-session experience — a map, tokens, fog, and dice. There's no rules engine to wrestle with, so it runs whatever system your group plays — D&amp;D first and foremost.</p>
-
-    <div class="feature-grid">
-
-      <div class="feature-card">
-        <div class="feature-icon">🗺</div>
-        <h3>Maps &amp; fog of war</h3>
-        <p>Upload any map image, drop a grid on it, and reveal the dungeon as the party explores. Players only ever see what you've uncovered — the rest stays dark.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">🎭</div>
-        <h3>Tokens with custom art</h3>
-        <p>Give every creature, NPC, and player a token image. Drag them around the map and everyone sees the move live. Drop an ambush in as a hidden token and reveal it when it strikes.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">🔒</div>
-        <h3>Public &amp; hidden stats</h3>
-        <p>Each creature carries a free-form public stat block and image players see on click — any system's format fits — plus a DM-only block and image only you ever see. The hidden parts never leave your server.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">🧩</div>
-        <h3>Plays your system</h3>
-        <p>No rules engine is baked in, so nothing ties you to one game. Stat blocks are free-form text, dice take any formula, and you set the grid's scale yourself — D&amp;D 5e, or whatever your table runs.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">🔗</div>
-        <h3>Share-link player view</h3>
-        <p>Send players one link — no account, no install. They see the fog-covered map, live tokens, click a token for its public info, and switch to the handout you're showing.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">🎲</div>
-        <h3>Dice for everyone</h3>
-        <p>A shared roll log the whole table watches. Roll any formula your system uses — <code>2d20+5</code>, <code>1d100</code>, <code>4d6</code> — in the open, or silently behind the screen. Players can roll in secret too.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">🖼</div>
-        <h3>Gallery &amp; handouts</h3>
-        <p>Keep character art, maps, and item cards in a campaign gallery, then push any of them to your players' screens the moment the reveal lands.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">🃏</div>
-        <h3>Cards for loot, quests &amp; spells</h3>
-        <p>Hand the party a potion, a quest or a clue as a card. Players take and trade them and make their own for spells. Lock a detail, like the selling price, and only you see it.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">⚔</div>
-        <h3>Fights that run themselves</h3>
-        <p>A turn order on top of the map, initiative players roll from their phones, "Your turn!" when it's theirs, health and conditions on every token, and pings to point at things. Hidden monsters, and their hit points, stay yours.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">📓</div>
-        <h3>Notes, public or secret</h3>
-        <p>Rich-text notes for lore, plot, and recaps — keep them DM-only, or publish one to the party as a handout when the prophecy is read aloud.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">👥</div>
-        <h3>Multi-DM &amp; live presence</h3>
-        <p>One server hosts many DMs, each with their own secured campaigns. See who's at the table in real time; everything syncs instantly over WebSocket.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">📦</div>
-        <h3>Export &amp; import as a .zip</h3>
-        <p>A whole campaign — maps, tokens, hidden stats, notes, handouts — travels as one file. Prep at home, export, and import it on the server at the table.</p>
-      </div>
-
-      <div class="feature-card">
-        <div class="feature-icon">🐉</div>
-        <h3>A free one-shot, included</h3>
-        <p>Import <em>The Sunless Shrine</em> — a ready-to-run 5e one-shot with an original map, tokens, handouts, and SRD stat blocks. CC BY 4.0, pulled with the repo.</p>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-<!-- HOW IT WORKS -->
-<section class="section how" id="how">
-  <div class="section-inner">
-    <div class="section-label">How it works</div>
-    <h2 class="section-title">From empty server to live game night</h2>
-    <p class="section-sub">Set the scene on your side, then hand your players a link.</p>
-
-    <div class="how-grid">
-      <div class="how-step">
-        <div class="how-num">1</div>
-        <div><h3>Create your DM account</h3><p>Register on your server and make a campaign. Your maps, creatures, and secret notes are private to you.</p></div>
-      </div>
-      <div class="how-step">
-        <div class="how-num">2</div>
-        <div><h3>Build the scene</h3><p>Upload a map, add creatures to your library with token art and stats, and drop them onto the board.</p></div>
-      </div>
-      <div class="how-step">
-        <div class="how-num">3</div>
-        <div><h3>Run the session</h3><p>Reveal fog as they explore, move tokens, push a handout, and roll dice — openly or in secret.</p></div>
-      </div>
-      <div class="how-step">
-        <div class="how-num">4</div>
-        <div><h3>Share the link</h3><p>Send players the share link. They join instantly — no account — and see only what you've revealed.</p></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ENGINE -->
-<section class="section engine" id="engine">
-  <div class="section-inner">
-    <div class="section-label">Under the hood</div>
-    <h2 class="section-title">Built to run on your own box</h2>
-    <p class="section-sub">A clean, self-contained stack that comes up with one command — and keeps the hidden stuff hidden on the server, not just in the UI.</p>
-
-    <table class="engine-table">
-      <tr><th>Stack</th><td>FastAPI (Python) · PostgreSQL · Next.js (TypeScript)</td></tr>
-      <tr><th>Realtime</th><td>Native WebSockets — token moves, fog, handouts, dice, presence, with per-connection permission filtering</td></tr>
-      <tr><th>Security</th><td>Hidden creature stats, hidden images, hidden tokens and private rolls are enforced in the API — a player client is never sent them</td></tr>
-      <tr><th>Players</th><td>Link-only via a revocable share token · no account needed · optional password &amp; expiry</td></tr>
-      <tr><th>Storage</th><td>Map / token / gallery images on a local volume · DM-only images served only to the owning DM</td></tr>
-      <tr><th>Deploy</th><td>Docker Compose · PostgreSQL + Alembic migrations · runs on a home server or a cheap VPS · no telemetry, no cloud</td></tr>
-    </table>
-
-    <p class="engine-note">GameTable focuses on the shared table — maps, tokens, fog, and dice. It deliberately leaves automated rules, lighting, and voice to your other tools.</p>
-  </div>
-</section>
-
-<!-- SELF-HOST / INSTALL -->
-<section class="section install" id="selfhost">
-  <div class="section-inner">
-    <div class="section-label">Self-host</div>
-    <h2 class="section-title">Up and running in minutes</h2>
-    <p class="section-sub">A computer at home is enough. Pick yours.</p>
-
-    <!-- install steps per system -->
-    <style>
-.os-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:1.1rem;margin-top:2.2rem;text-align:left}
-.os-card{min-width:0;background:#fff;color:#1f2430;border:1px solid #e3e3ea;border-radius:14px;padding:1.35rem 1.4rem;font-size:.92rem;line-height:1.55}
-.os-card h3{font-size:1.1rem;font-weight:700;margin:0 0 .8rem;color:#1f2430}
-.os-card ol{margin:0;padding-left:1.25rem;list-style:decimal}.os-card li{margin:0 0 .65rem;padding-left:.15rem;color:#1f2430}
-.os-card a:not(.os-dl){color:#4F46E5;text-decoration:underline}
-.os-grid a.os-dl{display:inline-block;background:#4F46E5;color:#fff;font-weight:700;padding:.55rem 1rem;border-radius:9px;text-decoration:none}
-.os-grid a.os-dl:hover{filter:brightness(1.08)}
-.os-cmd{display:block;position:relative;margin:.55rem 0 0;background:#0D1117;border-radius:9px;padding:.75rem .85rem 2.7rem}
-.os-cmd code{display:block;background:none;border:0;padding:0;color:#E6EDF3;font:.78rem/1.6 'JetBrains Mono','Geist Mono',ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-.os-cmd button{position:absolute;right:.5rem;bottom:.5rem;min-height:32px;background:#30363D;color:#fff;border:0;border-radius:7px;padding:.3rem .8rem;font:600 .78rem system-ui,sans-serif;cursor:pointer}
-.os-cmd button:hover{background:#484F58}
-.os-note{margin-top:1.1rem;font-size:.9rem;line-height:1.6;color:inherit;max-width:78ch}
-</style>
-    <div class="os-grid">
-      <div class="os-card"><h3>Windows</h3><ol>
-        <li>Install <a href='https://www.docker.com/products/docker-desktop/'>Docker Desktop</a> and open it once.</li>
-        <li><a class='os-dl' href='https://github.com/mnavas/gametable/archive/refs/heads/main.zip'>Download for Windows</a></li>
-        <li>Right-click the file, choose <b>Extract All</b>, and put the folder where it can stay.</li>
-        <li>In the folder, double-click <b>install.bat</b>. If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>.</li>
-      </ol></div>
-      <div class="os-card"><h3>Mac</h3><ol>
-        <li>Install <a href='https://www.docker.com/products/docker-desktop/'>Docker Desktop</a> and open it once.</li>
-        <li>Open <b>Terminal</b> (press ⌘ Space and type its name), paste this and press Return:<span class='os-cmd'><code>curl -fsSL https://github.com/mnavas/gametable/archive/main.tar.gz | tar xz &amp;&amp; cd gametable-main &amp;&amp; ./gametable install</code><button type='button' data-copied='Copied'>Copy</button></span></li>
-      </ol></div>
-      <div class="os-card"><h3>Linux</h3><ol>
-        <li>In a terminal (it offers to install Docker):<span class='os-cmd'><code>git clone https://github.com/mnavas/gametable.git
+<section id="install"><div class="wrap">
+<h2>Install it</h2><p>The first time downloads a few GB. The first account runs the place.</p>
+<div class="os">
+<div><h3>Windows 10 / 11</h3><ol><li>Install <a href='https://www.docker.com/products/docker-desktop/'>Docker Desktop</a> and open it once.</li><li><a class='btn small' href='https://github.com/mnavas/gametable/archive/refs/heads/main.zip'>Download for Windows</a></li><li>Right-click the file, choose <b>Extract All</b>, and put the folder where it can stay.</li><li>Double-click <b>install.bat</b>. If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>.</li></ol></div>
+<div><h3>Mac</h3><ol><li>Install <a href='https://www.docker.com/products/docker-desktop/'>Docker Desktop</a> and open it once.</li><li>Open <b>Terminal</b> (press ⌘ Space and type its name), paste this and press Return:<pre>curl -fsSL https://github.com/mnavas/gametable/archive/main.tar.gz | tar xz &amp;&amp; cd gametable-main &amp;&amp; ./gametable install</pre><button class="copy" type="button" data-done="Copied">Copy</button></li></ol></div>
+<div><h3>Linux</h3><ol><li>In a terminal (it offers to install Docker):<pre>git clone https://github.com/mnavas/gametable.git
 cd gametable
-./gametable install</code><button type='button' data-copied='Copied'>Copy</button></span></li>
-      </ol></div>
-    </div>
-    <p class="os-note">Runs on any computer that runs Docker Desktop, on Windows 10 or 11 and on Intel and Apple Silicon Macs; 8 GB of memory is comfortable. The first time downloads a few GB. After that, on a Mac or Linux, in the same folder: <code>./gametable start</code>, <code>stop</code> and <code>update</code>. It opens at <b>http://localhost:3000</b>; the first account becomes the administrator.</p>
-    <p class="os-note"><b>After that, on Windows:</b> open the folder, click its address bar, type <code>cmd</code> and press Enter. In the window that opens, type <code>gametable start</code> (it prints the address to open), <code>gametable stop</code> or <code>gametable update</code>. After restarting the computer, open Docker Desktop and type <code>gametable start</code> again.</p>
-    <script>document.querySelectorAll('.os-cmd button').forEach(b=>b.addEventListener('click',()=>navigator.clipboard.writeText(b.previousElementSibling.textContent).then(()=>{const t=b.textContent;b.textContent=b.dataset.copied;setTimeout(()=>b.textContent=t,1600)})))</script>
-
-    <p style="margin-top:2rem;color:var(--gray-600);font-size:0.875rem;">
-      Full setup, ports, environment variables, and production notes are in the
-      <a href="https://github.com/mnavas/gametable/blob/main/docs/installation.md" style="color:var(--indigo);text-decoration:none;">installation guide</a>.
-      New to running a game here? See the <a href="https://github.com/mnavas/gametable/blob/main/docs/dm-guide.md" style="color:var(--indigo);text-decoration:none;">DM guide</a>
-      and the <a href="https://github.com/mnavas/gametable/blob/main/docs/player-guide.md" style="color:var(--indigo);text-decoration:none;">player guide</a>.
-    </p>
-  </div>
-</section>
-
-<!-- CONTRIBUTE -->
-<section class="section contribute" id="contribute">
-  <div class="section-inner">
-    <div class="section-label">Contribute</div>
-    <h2 class="section-title">Help make it better</h2>
-    <p class="section-sub">GameTable is open source and welcomes contributions of any size.</p>
-
-    <div class="contribute-grid">
-      <div class="contribute-card">
-        <div class="icon">🐛</div>
-        <h3>Report a bug</h3>
-        <p>Something crash or sync wrong? Open an issue with steps to reproduce and your setup (browser, OS, Docker).</p>
-        <a href="https://github.com/mnavas/gametable/issues" target="_blank">Open an issue →</a>
-      </div>
-      <div class="contribute-card">
-        <div class="icon">💡</div>
-        <h3>Suggest a feature</h3>
-        <p>Want a new tool at the table? Open a feature request and describe how you'd use it in a session.</p>
-        <a href="https://github.com/mnavas/gametable/issues" target="_blank">Request a feature →</a>
-      </div>
-      <div class="contribute-card">
-        <div class="icon">🔧</div>
-        <h3>Submit a pull request</h3>
-        <p>Fork, branch, and send a PR. Read <a href="https://github.com/mnavas/gametable/blob/main/docs/architecture.md" style="color:var(--indigo);">architecture.md</a> and the <a href="https://github.com/mnavas/gametable/blob/main/docs/WEBSOCKET_PROTOCOL.md" style="color:var(--indigo);">WebSocket protocol</a> first.</p>
-        <a href="https://github.com/mnavas/gametable/fork" target="_blank">Fork on GitHub →</a>
-      </div>
-      <div class="contribute-card">
-        <div class="icon">📖</div>
-        <h3>Improve the docs</h3>
-        <p>Docs are plain Markdown in the <code style="font-size:0.8rem;background:var(--gray-100);padding:1px 5px;border-radius:4px;">docs/</code> folder — easy to edit and submit.</p>
-        <a href="https://github.com/mnavas/gametable/tree/main/docs" target="_blank">Browse the docs →</a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- SUPPORT -->
-<section class="section support" id="support">
-  <div class="section-inner">
-    <div class="section-label">Support the project</div>
-    <div class="support-inner">
-      <div class="support-text">
-        <h2>Keep GameTable free and actively maintained</h2>
-        <p>GameTable is built and maintained as a side project. It's free and open source — but development tools, time, and motivation all have a real cost.</p>
-        <p>If it saves your group a subscription and keeps your campaign on your own server, consider chipping in. Every contribution helps keep it maintained and improving.</p>
-        <p style="font-size:0.85rem;color:var(--gray-400);">All contributions go directly to the developer. No company, no VC behind this.</p>
-      </div>
-      <div class="donate-card">
-        <h3>Choose how to support</h3>
-        <div class="donate-options">
-
-          <a href="https://github.com/sponsors/mnavas" target="_blank" class="donate-btn donate-btn-github">
-            <span class="donate-btn-icon">♥</span>
-            <span class="donate-btn-text">GitHub Sponsors<small>Monthly or one-time via GitHub</small></span>
-          </a>
-
-          <a href="https://paypal.me/warionv" target="_blank" class="donate-btn donate-btn-paypal">
-            <span class="donate-btn-icon">💳</span>
-            <span class="donate-btn-text">PayPal<small>paypal.me/warionv</small></span>
-          </a>
-
-          <button class="deuna-btn" onclick="document.getElementById('deuna-modal').classList.add('open')">
-            <span class="deuna-btn-icon">📱</span>
-            <span class="deuna-btn-text">De Una · Banco Pichincha<small>Pago con QR — Ecuador</small></span>
-          </button>
-
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- OPEN SOURCE -->
-<section class="section opensource" id="opensource">
-  <div class="section-inner" style="text-align:center;">
-    <div class="license-badge">📄 MIT licensed</div>
-    <h2 class="section-title">Free and open source</h2>
-    <p class="section-sub">GameTable is free to use, fork, and modify. No telemetry, no accounts for players, no cloud — everything runs on your server.</p>
-    <a href="https://github.com/mnavas/gametable" class="btn-white">View on GitHub →</a>
-  </div>
-</section>
-
-<!-- FOOTER -->
-<footer>
-  <div class="footer-brand"><span>🎲 GameTable</span></div>
-  <p>Self-hosted virtual tabletop for D&amp;D — your table, your server</p>
-  <nav>
-    <a href="https://github.com/mnavas/gametable">GitHub</a>
-    <a href="https://github.com/mnavas/gametable/blob/main/docs/installation.md">Install</a>
-    <a href="https://github.com/mnavas/gametable/blob/main/docs/dm-guide.md">DM Guide</a>
-    <a href="https://github.com/mnavas/gametable/blob/main/docs/player-guide.md">Player Guide</a>
-    <a href="https://github.com/mnavas/gametable/blob/main/docs/architecture.md">Architecture</a>
-    <a href="#contribute">Contribute</a>
-    <a href="#support">Support</a>
-    <a href="mailto:warionv@gmail.com">Contact</a>
-  </nav>
-</footer>
-
-<!-- DE UNA QR MODAL -->
-<div class="modal-overlay" id="deuna-modal" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="modal-box">
-    <h3>De Una · Banco Pichincha</h3>
-    <p>Escanea el QR con tu app bancaria para enviar tu aporte.<br>¡Muchas gracias!</p>
-    <img src="assets/deuna-qr.png" alt="QR De Una — Banco Pichincha" />
-    <button class="modal-close" onclick="document.getElementById('deuna-modal').classList.remove('open')">Cerrar</button>
-  </div>
+./gametable install</pre><button class="copy" type="button" data-done="Copied">Copy</button></li></ol></div>
 </div>
+<p class="note"><b>Later:</b> in the same folder, <code>./gametable start</code>, <code>stop</code>, <code>backup</code> and <code>update</code>. On Windows, type <code>cmd</code> in the folder's address bar and leave out the <code>./</code>. All the details are in the <a href='https://github.com/mnavas/gametable/blob/main/docs/installation.md'>installation guide</a>.</p>
+<h3 style="margin-top:34px">What you need</h3><ul class="need"><li>A computer that stays on while you play: Windows, Mac or Linux.</li><li>A TV or projector. The surest way is an HDMI cable from a computer; the browser built into some TVs is too old.</li><li>Everyone on the same Wi-Fi. For DMs to prepare from home, they use their own GameTable and bring the adventure as a file.</li></ul>
+</div></section>
 
-<script>
-function toggleNav() {
-  document.getElementById('nav-toggle').classList.toggle('open');
-  document.getElementById('nav-mobile').classList.toggle('open');
-}
-function closeNav() {
-  document.getElementById('nav-toggle').classList.remove('open');
-  document.getElementById('nav-mobile').classList.remove('open');
-}
-</script>
+<section id="help"><div class="wrap"><div class="band">
+<h2>Rather not do it yourself?</h2><p>GameTable is free and stays free. If your tavern or club wants a hand, I can set it up, host it for you, or be there when something fails. Write to me and tell me about your place.</p><a class="btn" href="mailto:warionv@gmail.com?subject=GameTable">Write to me</a>
+</div></div></section>
 
+<section id="support"><div class="wrap">
+<h2>Did it make a good night?</h2><p>It's a side project. If it helps your group, you can chip in.</p>
+<div class="give"><a class="btn ghost small" href="https://github.com/sponsors/mnavas">♥ GitHub Sponsors</a><a class="btn ghost small" href="https://paypal.me/warionv">PayPal</a></div>
+<details><summary>De Una · Banco Pichincha (Ecuador)</summary><img src="assets/deuna-qr.png" alt="QR De Una, Banco Pichincha" loading="lazy"></details>
+</div></section>
+</main>
+<footer><div class="wrap">
+<nav><a href="https://github.com/mnavas/gametable/blob/main/docs/house-guide.md">House and TV guide</a><a href="https://github.com/mnavas/gametable/blob/main/docs/dm-guide.md">DM guide</a><a href="https://github.com/mnavas/gametable/blob/main/docs/player-guide.md">Player guide</a><a href="https://github.com/mnavas/gametable/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/mnavas/gametable/issues">Issues</a></nav>
+<p>MIT license. The included adventure is CC BY 4.0 and compatible with fifth edition.</p>
+</div></footer>
+<script>document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',()=>navigator.clipboard.writeText(b.previousElementSibling.textContent).then(()=>{const x=b.textContent;b.textContent=b.dataset.done;setTimeout(()=>b.textContent=x,1600)})))</script>
 </body>
 </html>

@@ -17,7 +17,7 @@ export const soon = () => toLocal(new Date(Math.ceil(Date.now() / 1.8e6) * 1.8e6
 export function dayAndTime(iso: string): string {
   const d = new Date(iso), today = new Date();
   const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 864e5);
-  const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  const time = d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
   const day = days === 0 ? tr("Today") : days === 1 ? tr("Tomorrow") : d.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "short" });
   return `${day}, ${time}`;
 }

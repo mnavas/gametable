@@ -17,8 +17,8 @@ contract see [WEBSOCKET_PROTOCOL.md](WEBSOCKET_PROTOCOL.md).
 | Packaging | Docker Compose (`db`, `api`, `web`) |
 
 ```
-web/        Next.js app ── REST + WebSocket ──▶ backend/  FastAPI ──▶ PostgreSQL
-                                                   └── media volume (images)
+browser ── :3000 ──▶ web/  Next.js ── /api/* (REST, pictures, WebSocket) ──▶ backend/  FastAPI ──▶ PostgreSQL
+                                                                              └── media volume (images)
 ```
 
 ---
@@ -32,13 +32,17 @@ backend/app/
   schemas.py     Pydantic DTOs — the role-aware split (see below)
   security.py    argon2 hashing, JWT, share-token generation, the dice roller
   deps.py        Request gates: DM auth, campaign ownership, share-token context
+  visible.py     Which tokens a player or a TV may receive (hidden, or in the fog: never sent)
+  house.py       The house's settings, and tavern mode: `can_seat()` decides if players may enter
   realtime.py    In-process WebSocket hub — per-campaign fan-out + permission filter
   storage.py     Public vs protected (DM-only) media buckets
   routers/       auth, campaigns, maps, tokens, creatures, notes, gallery,
-                 player, uploads, ws
+                 player, uploads, screens (TVs), house (accounts, tables, /tonight),
+                 library (ready adventures), ws
   alembic/       Migrations (initial schema + future revisions)
 web/
-  lib/           api.ts (REST client), useWS.ts (reconnecting socket), types.ts
+  lib/           api.ts (REST client), useWS.ts (reconnecting socket), types.ts,
+                 i18n.ts + es.ts (every sentence goes through tr(); `npm run lint` finds missing Spanish)
   components/    TableCanvas, DicePanel, CreatureEditor
   app/           login, register, campaigns (dashboard + DM session), play/[token]
 ```
@@ -65,12 +69,16 @@ Rules that must always hold (also listed in WEBSOCKET_PROTOCOL.md):
 - Never serialize `hidden_*` fields to a player.
 - Hidden tokens and hidden fog are **omitted** from player payloads, not flagged.
 - Private (silent) rolls broadcast DM-only.
+- A token standing in the fog is not sent either, unless it belongs to a player.
 - Player-originated writes (e.g. moving a token) are authorized server-side (own,
   unlocked token) before persist + rebroadcast.
 - The **snapshot sent on connect** uses the same role filter as live events, so a
   reconnecting player can't see more than they could live.
 
-> v1 note: the map image itself is delivered to players and fog is applied in the
+- `can_seat()` guards every way in for players and TVs: `get_player_context`, `/ws/player`, `/ws/screen`.
+  A new player route must use `get_player_context`. Refused: HTTP 423.
+
+> Note: the map image itself is delivered to players and fog is applied in the
 > browser. True "player can't fetch the hidden image" fog needs server-side tiling —
 > a documented trade-off, fine for a home game.
 
@@ -95,13 +103,14 @@ is created with `use_alter=True` so Alembic can order the migration.
 
 ## Realtime
 
-The server is authoritative. Two WebSocket entry points share one hub per campaign:
+The server is authoritative. Three WebSocket entry points share one hub per campaign:
 
 - `GET /ws/dm?campaign_id=…&token=<jwt>` — full-trust DM channel.
 - `GET /ws/player?share_token=…` — player channel, public events only.
+- `GET /ws/screen?secret=…` — a TV: what a player may see, plus how to show it.
 
 On connect each side receives a role-filtered `state` snapshot, then live events
-(`token_move`, `token_upsert`, `token_delete`, `fog`, `active_map`, `active_image`,
+(`tokens`, `fog`, `active_map`, `active_image`,
 `dice_roll`, `presence`). See [WEBSOCKET_PROTOCOL.md](WEBSOCKET_PROTOCOL.md).
 
 The hub is in-process; for a multi-worker deployment, back the fan-out with Redis
@@ -112,8 +121,8 @@ pub/sub.
 ## Working on it
 
 ```bash
-# Whole stack
-docker compose up --build
+# Whole stack, with reload
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 # Backend only (needs a running Postgres and DATABASE_URL)
 cd backend && pip install -r requirements.txt
