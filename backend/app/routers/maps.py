@@ -1,7 +1,6 @@
 """Maps: upload, grid config, fog of war."""
 from __future__ import annotations
 
-import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select

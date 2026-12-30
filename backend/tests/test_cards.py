@@ -9,11 +9,9 @@ Without it only the pure checks run.
 from __future__ import annotations
 
 import json
-import os
 import uuid
 from types import SimpleNamespace
 
-import pytest
 
 from app.routers.cards import visible_to
 from app.schemas import CardPublic

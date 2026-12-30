@@ -78,7 +78,7 @@ def ask_password(prompt):
         if len(pw) < 8:
             warn("  Password must be at least 8 characters.")
             continue
-        pw2 = getpass.getpass(f"  Confirm: ")
+        pw2 = getpass.getpass("  Confirm: ")
         if pw != pw2:
             warn("  Passwords do not match, try again.")
             continue

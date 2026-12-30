@@ -182,7 +182,7 @@ function OneScreen({ s, hasMap, campaignId, onUpdate, onMode, onAim, onRemoved }
         </div>
       )}
       {s.view.mode !== "fit" && hasMap && (
-        <button className="btn btn-sm btn-block" onClick={onAim}>🎯 {inch ? tr("Move what it shows on your map") : tr("Draw another area")} <span className="kbd">T</span></button>
+        <button className="btn btn-sm btn-block" onClick={onAim} disabled={!s.online}>🎯 {inch ? tr("Move what it shows on your map") : tr("Draw another area")} <span className="kbd">T</span></button>
       )}
 
       <button className="btn btn-ghost btn-sm" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "▾" : "▸"} {tr("What else it shows")}</button>
