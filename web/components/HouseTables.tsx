@@ -86,7 +86,9 @@ export default function HouseTables({ users, places }: { users: HouseUser[]; pla
 function Asked({ b, places, busyPlaces, onDecide }: { b: Booking; places: string[]; busyPlaces: Booking[]; onDecide: (d: Partial<Booking>, said: string) => Promise<boolean> }) {
   const start = new Date(b.starts_at).getTime(), end = start + b.hours * 36e5;
   const taken = new Set(busyPlaces.filter((o) => new Date(o.starts_at).getTime() < end && new Date(o.starts_at).getTime() + o.hours * 36e5 > start).map((o) => o.place));
-  const [place, setPlace] = useState(places.find((p) => !taken.has(p)) ?? "");
+  // The first free one, until they choose; another table may be given away meanwhile.
+  const [chosen, setPlace] = useState<string | null>(null);
+  const place = chosen === null || taken.has(chosen) ? places.find((p) => !taken.has(p)) ?? "" : chosen;
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const go = async (status: Booking["status"], said: string) => {
