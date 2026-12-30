@@ -21,6 +21,8 @@ export default function CampaignsPage() {
   const [dragOver, setDragOver] = useState(false);
   const [shelf, setShelf] = useState<Adventure[]>([]);
   const [account, setAccount] = useState(false);
+  const [waiting, setWaiting] = useState(0); // things the house has to answer
+  const [tavern, setTavern] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -30,7 +32,10 @@ export default function CampaignsPage() {
     }
     (async () => {
       try {
-        setMe(await api.me());
+        const who = await api.me();
+        setMe(who);
+        if (who.is_admin) api.houseWaiting().then((w) => setWaiting(w.dms + w.tables)).catch(() => undefined);
+        api.house().then((h) => setTavern(h.tavern)).catch(() => undefined);
         setCampaigns(await api.listCampaigns());
         // Those in the reader's language first.
         const all = await api.library().catch(() => [] as Adventure[]);
@@ -179,7 +184,7 @@ export default function CampaignsPage() {
         <strong style={{ fontSize: 16 }}>{tr("GameTable")}</strong>
         <div style={{ flex: 1 }} />
         <LanguageSwitch />
-        {me?.is_admin && <Link href="/house" className="btn btn-ghost btn-sm" title={tr("Name, DM accounts and the page with tonight's tables")}>🏠 {tr("Your house")}</Link>}
+        {me?.is_admin && <Link href="/house" className="btn btn-ghost btn-sm" title={tr("Name, DM accounts and the page with tonight's tables")}>🏠 {tr("Your house")}{waiting > 0 && <span className="badge badge-dm" style={{ marginLeft: 6 }}>{waiting}</span>}</Link>}
         <button className="btn btn-ghost btn-sm ellipsis" style={{ maxWidth: 160 }} onClick={() => setAccount(true)} title={tr("Change your password")}>{me?.display_name}</button>
         <button className="btn btn-ghost btn-sm" onClick={logout}>{tr("Log out")}</button>
       </header>
@@ -210,7 +215,7 @@ export default function CampaignsPage() {
             {campaigns.map((c) => (
               <div key={c.id} className="card campaign-card">
                 <Link href={`/campaigns/${c.id}`} style={{ flex: "1 1 240px", minWidth: 0, color: "inherit", textDecoration: "none" }}>
-                  <strong style={{ fontSize: 16.5 }}>{c.name}</strong> {c.table_open && <span className="badge badge-ok">{tr("open to walk-ins")}</span>}
+                  <strong style={{ fontSize: 16.5 }}>{c.name}</strong> {c.table_open && !tavern && <span className="badge badge-ok">{tr("open to walk-ins")}</span>}
                   <div className="muted small" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", marginTop: 2 }}>
                     {c.description || tr("No description")}
                   </div>

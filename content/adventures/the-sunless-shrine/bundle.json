@@ -5,7 +5,8 @@
   "license": "CC BY 4.0. Includes material from SRD 5.1 by Wizards of the Coast LLC (CC BY 4.0). See the 'Credits & License' note and NOTICE.md.",
   "campaign": {
     "name": "The Sunless Shrine (one-shot)",
-    "description": "A free CC BY 4.0 Dungeons & Dragons 5e one-shot for four 2nd-level characters. Put out a dead sun's cold fire before the blight reaches the valley. Maps, tokens, handouts, SRD stat blocks, and full DM notes included. Import it and run it."
+    "description": "A free CC BY 4.0 Dungeons & Dragons 5e one-shot for four 2nd-level characters. Put out a dead sun's cold fire before the blight reaches the valley. Maps, tokens, handouts, SRD stat blocks, and full DM notes included. Import it and run it.",
+    "lang": "en"
   },
   "seats": [
     {
@@ -143,9 +144,9 @@
       "active": true,
       "grid": {
         "type": "square",
-        "size": 41,
-        "offset_x": 0,
-        "offset_y": 0,
+        "size": 40.7,
+        "offset_x": 36,
+        "offset_y": 29,
         "color": "#2a2d36",
         "unit_per_cell": 5
       },
@@ -165,8 +166,8 @@
         {
           "creature": "pc-fighter",
           "label": "Brakka",
-          "x": 143,
-          "y": 143,
+          "x": 137.8,
+          "y": 130.8,
           "size": 1,
           "color": "#b2432f",
           "hidden_from_players": false,
@@ -175,8 +176,8 @@
         {
           "creature": "pc-cleric",
           "label": "Veil",
-          "x": 184,
-          "y": 143,
+          "x": 178.5,
+          "y": 130.8,
           "size": 1,
           "color": "#d8b545",
           "hidden_from_players": false,
@@ -185,8 +186,8 @@
         {
           "creature": "pc-rogue",
           "label": "Pip",
-          "x": 143,
-          "y": 184,
+          "x": 137.8,
+          "y": 171.5,
           "size": 1,
           "color": "#3e8e5f",
           "hidden_from_players": false,
@@ -195,8 +196,8 @@
         {
           "creature": "pc-wizard",
           "label": "Orin",
-          "x": 184,
-          "y": 184,
+          "x": 178.5,
+          "y": 171.5,
           "size": 1,
           "color": "#4a6cc0",
           "hidden_from_players": false,
@@ -205,8 +206,8 @@
         {
           "creature": "giant-rat",
           "label": "Rat A",
-          "x": 348,
-          "y": 102,
+          "x": 341.3,
+          "y": 90.1,
           "size": 1,
           "color": "#5c4a30",
           "hidden_from_players": true
@@ -214,8 +215,8 @@
         {
           "creature": "giant-rat",
           "label": "Rat B",
-          "x": 430,
-          "y": 184,
+          "x": 422.7,
+          "y": 171.5,
           "size": 1,
           "color": "#5c4a30",
           "hidden_from_players": true
@@ -223,8 +224,8 @@
         {
           "creature": "giant-rat",
           "label": "Rat C",
-          "x": 471,
-          "y": 102,
+          "x": 463.4,
+          "y": 90.1,
           "size": 1,
           "color": "#5c4a30",
           "hidden_from_players": true
@@ -232,8 +233,8 @@
         {
           "creature": "stirge",
           "label": "Stirge",
-          "x": 389,
-          "y": 143,
+          "x": 382.0,
+          "y": 130.8,
           "size": 1,
           "color": "#8a4a6a",
           "hidden_from_players": true
@@ -241,8 +242,8 @@
         {
           "creature": "giant-spider",
           "label": "Gallery Spider",
-          "x": 820,
-          "y": 123,
+          "x": 809.3,
+          "y": 110.4,
           "size": 2,
           "color": "#2a2e36",
           "hidden_from_players": true
@@ -250,8 +251,8 @@
         {
           "creature": "skeleton",
           "label": "Skeleton 1",
-          "x": 553,
-          "y": 389,
+          "x": 544.8,
+          "y": 375.0,
           "size": 1,
           "color": "#8c887a",
           "hidden_from_players": true
@@ -259,8 +260,8 @@
         {
           "creature": "skeleton",
           "label": "Skeleton 2",
-          "x": 676,
-          "y": 430,
+          "x": 666.9,
+          "y": 415.7,
           "size": 1,
           "color": "#8c887a",
           "hidden_from_players": true
@@ -268,8 +269,8 @@
         {
           "creature": "skeleton",
           "label": "Skeleton 3",
-          "x": 758,
-          "y": 389,
+          "x": 748.3,
+          "y": 375.0,
           "size": 1,
           "color": "#8c887a",
           "hidden_from_players": true
@@ -277,8 +278,8 @@
         {
           "creature": "cult-fanatic",
           "label": "The Keeper",
-          "x": 1004,
-          "y": 471,
+          "x": 992.5,
+          "y": 456.4,
           "size": 1,
           "color": "#96e696",
           "hidden_from_players": true
@@ -286,8 +287,8 @@
         {
           "creature": "skeleton",
           "label": "Altar Guard L",
-          "x": 963,
-          "y": 430,
+          "x": 951.8,
+          "y": 415.7,
           "size": 1,
           "color": "#8c887a",
           "hidden_from_players": true
@@ -295,8 +296,8 @@
         {
           "creature": "skeleton",
           "label": "Altar Guard R",
-          "x": 1127,
-          "y": 430,
+          "x": 1114.5,
+          "y": 415.7,
           "size": 1,
           "color": "#8c887a",
           "hidden_from_players": true
@@ -357,7 +358,7 @@
       "title": "Credits & License (CC BY 4.0)",
       "visibility": "public",
       "sort_order": 8,
-      "body": "THE SUNLESS SHRINE — a free one-shot for GameTable.\n\nThis adventure's text, maps, tokens, and images are original works, released under the Creative Commons Attribution 4.0 International license (CC BY 4.0). You may copy, remix, and reuse them, including commercially, as long as you give credit.\n\nGame mechanics and the monster stat blocks (Giant Rat, Stirge, Giant Spider, Skeleton, Cult Fanatic) are from the System Reference Document 5.1 ('SRD 5.1') by Wizards of the Coast LLC, used under CC BY 4.0. The Keeper of the Sunless Flame is a reskinned SRD Cult Fanatic.\n\nRequired attribution for the SRD content:\n'This work includes material from the System Reference Document 5.1 (SRD 5.1) by Wizards of the Coast LLC, available at https://dnd.wizards.com/resources/systems-reference-document, licensed under the Creative Commons Attribution 4.0 International License: https://creativecommons.org/licenses/by/4.0/legalcode.'\n\nNot for resale as an official D&D product. GameTable and this adventure are unofficial Fan Content / compatible-with-5E material and are not affiliated with or endorsed by Wizards of the Coast."
+      "body": "THE SUNLESS SHRINE — a free one-shot for GameTable.\n\nThis adventure's text, maps, tokens, and images are original works, released under the Creative Commons Attribution 4.0 International license (CC BY 4.0). You may copy, remix, and reuse them, including commercially, as long as you give credit.\n\nGame mechanics and the monster stat blocks (Giant Rat, Stirge, Giant Spider, Skeleton, Cult Fanatic) are from the System Reference Document 5.1 ('SRD 5.1') by Wizards of the Coast LLC, used under CC BY 4.0. The Keeper of the Sunless Flame is a reskinned SRD Cult Fanatic.\n\nRequired attribution for the SRD content:\n'This work includes material from the System Reference Document 5.1 (SRD 5.1) by Wizards of the Coast LLC, available at https://dnd.wizards.com/resources/systems-reference-document, licensed under the Creative Commons Attribution 4.0 International License: https://creativecommons.org/licenses/by/4.0/legalcode.'\n\nCompatible with fifth edition."
     }
   ],
   "gallery": [

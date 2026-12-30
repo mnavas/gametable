@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import SessionLocal, get_db
 from ..deps import get_owned_campaign
-from ..house import clean_code, get_house, short_code
+from ..house import can_seat, clean_code, get_house, short_code
 from ..models import Campaign, DiceRoll, Screen, ShareLink
 from ..realtime import Connection, hub
 from ..schemas import DiceRollOut, ScreenConnect, ScreenOut, ScreenSettings, ScreenUpdate, ScreenView
@@ -95,7 +95,10 @@ def screen_state(secret: str = Query(..., max_length=64), db: Session = Depends(
     s.last_seen = datetime.now(timezone.utc)
     db.commit()
     h = get_house(db)
-    return {"code": s.code, "connected": s.campaign_id is not None, "house": h["name"], "board": h["board"]}
+    campaign = db.get(Campaign, s.campaign_id) if s.campaign_id else None
+    held = campaign is not None and not can_seat(db, campaign)  # paired, but the house hasn't opened it
+    return {"code": s.code, "connected": campaign is not None and not held,
+            "held": campaign.name if held else None, "house": h["name"], "board": h["board"]}
 
 
 @router.websocket("/ws/screen")
@@ -105,7 +108,7 @@ async def screen_socket(websocket: WebSocket, secret: str = Query(...)):
     with SessionLocal() as db:
         s = db.scalar(select(Screen).where(Screen.secret == secret))
         campaign = db.get(Campaign, s.campaign_id) if s and s.campaign_id else None
-        if not s or not campaign:
+        if not s or not campaign or not can_seat(db, campaign):
             await websocket.close(code=4404)
             return
         s.last_seen = datetime.now(timezone.utc)

@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import SessionLocal
+from ..house import can_seat
 from ..models import Campaign, GalleryImage, Map, PlayerSeat, ShareLink, Token
 from ..realtime import Connection, hub
 from ..schemas import GalleryImageOut, MapDM, MapPublic, TokenDM
@@ -100,6 +101,9 @@ async def player_socket(
             return
         if link.expires_at and link.expires_at < datetime.now(timezone.utc):
             await websocket.close(code=4410)
+            return
+        if not can_seat(db, db.get(Campaign, link.campaign_id)):
+            await websocket.close(code=4423)
             return
         campaign_id, link_id = link.campaign_id, link.id
         seat_id = link.seat_id

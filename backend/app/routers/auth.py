@@ -49,15 +49,20 @@ def failed(key: tuple[str, str]) -> None:
     _failures[key] = (1 if now - last > 2 * MAX_WAIT else count + 1, now)
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=TokenResponse | None, status_code=status.HTTP_201_CREATED)
 def register(payload: UserCreate, request: Request, db: Session = Depends(get_db)):
+    """Answers null when the house has to approve the account first."""
     user_count = db.scalar(select(func.count()).select_from(User)) or 0
 
     # The first account is always allowed: the person who installed it.
+    asks = False
     if user_count > 0:
         house = get_house(db)
         if house["registration"] == "closed":
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Ask the person who runs this GameTable for an account")
+        asks = house["registration"] == "ask"
+        if asks and (db.scalar(select(func.count()).select_from(User).where(User.status == "pending")) or 0) >= 100:
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many people are waiting for an answer. Ask the house in person")
         if house["registration"] == "code":
             key = ("house code", caller(request))
             check_wait(key)
@@ -73,9 +78,13 @@ def register(payload: UserCreate, request: Request, db: Session = Depends(get_db
         password_hash=hash_password(payload.password),
         display_name=payload.display_name,
         is_admin=(user_count == 0),
+        status="pending" if asks else "active",
+        about=payload.about.strip(),
     )
     db.add(user)
     db.commit()
+    if asks:
+        return None
     db.refresh(user)
     return TokenResponse(access_token=create_access_token(str(user.id)), user=UserOut.model_validate(user))
 
@@ -95,6 +104,8 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
     _failures.pop(key, None)
     _failures.pop(everywhere, None)
+    if user.status == "pending":  # only after the right password: nobody else learns who asked
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "The house hasn't approved your account yet")
     return TokenResponse(access_token=create_access_token(str(user.id)), user=UserOut.model_validate(user))
 
 

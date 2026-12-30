@@ -87,6 +87,11 @@ class User(Base):
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Sign-ins from before this moment stop working (a changed or reset password).
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # What the house decided about this DM: "pending" can't sign in yet, "paused" can prepare
+    # and export but not seat players. A trusted DM's tables need no yes from the house.
+    status: Mapped[str] = mapped_column(String(10), default="active", server_default="active", nullable=False)
+    trusted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    about: Mapped[str] = mapped_column(String(300), default="", server_default="", nullable=False)
     created_at = _created_at()
 
     campaigns: Mapped[list[Campaign]] = relationship(
@@ -385,6 +390,31 @@ class HouseSetting(Base):
 
     key: Mapped[str] = mapped_column(String(40), primary_key=True)
     value: Mapped[dict] = mapped_column(JSONB, nullable=False)
+
+
+class Booking(Base):
+    """A table for one night, in tavern mode (see house.py)."""
+    __tablename__ = "bookings"
+
+    id = _uuid_pk()
+    # Empty when the house reserved it for a DM who hasn't said for which adventure.
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    dm_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)      # party|open
+    status: Mapped[str] = mapped_column(String(10), nullable=False)    # asked|approved|refused|cancelled|closed
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
+    hours: Mapped[float] = mapped_column(Float, default=4, nullable=False)
+    people: Mapped[int] = mapped_column(Integer, default=4, nullable=False)
+    note: Mapped[str] = mapped_column(String(400), default="", nullable=False)   # DM to house
+    reply: Mapped[str] = mapped_column(String(400), default="", nullable=False)  # house to DM
+    place: Mapped[str] = mapped_column(String(60), default="", nullable=False)   # which physical table
+    created_at = _created_at()
 
 
 class DiceRoll(Base):

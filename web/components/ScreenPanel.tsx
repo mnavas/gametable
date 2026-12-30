@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { tr } from "../lib/i18n";
 import { joinOrigin } from "../lib/net";
+import { barInches, cm } from "../lib/ruler";
 import type { ScreenSettings, ScreenView, TvScreen } from "../lib/types";
 import { friendlyError, useUI } from "./ui";
 
@@ -114,17 +115,17 @@ function OneScreen({ s, hasMap, campaignId, onUpdate, onMode, onAim, onRemoved }
   const inch = s.view.mode === "inch";
   const set = (settings: Partial<ScreenSettings>) => void onUpdate(s.id, { settings });
   const view = (v: Partial<ScreenView>) => void onUpdate(s.id, { view: v });
+  const bar = barInches(s.settings.diagonal_in);
   const inches = Number(size.replace(",", "."));
 
   function saveSize() {
     if (inches >= 5 && inches <= 400 && inches !== s.settings.diagonal_in) set({ diagonal_in: inches, fine: 1 });
   }
   function correct() {
-    // They measured the bar that should be 4 inches (10.16 cm) long.
     const n = Number(measured.replace(",", "."));
     if (!(n > 0)) return;
-    const real = n > 7 ? n / 2.54 : n; // more than 7 can only be centimetres
-    const fine = Math.min(2, Math.max(0.5, (s.settings.fine * 4) / real));
+    const real = n > bar * 1.6 ? n / 2.54 : n; // so much more than expected can only be centimetres
+    const fine = Math.min(2, Math.max(0.5, (s.settings.fine * bar) / real));
     set({ fine });
     setMeasured("");
     toast(tr("Corrected. Measure once more to be sure."), { kind: "ok" });
@@ -168,9 +169,9 @@ function OneScreen({ s, hasMap, campaignId, onUpdate, onMode, onAim, onRemoved }
             <p className="small" style={{ color: "var(--dm)" }}>{tr("Type the size of the TV so a square can be exactly 1 inch.")}</p>
           ) : s.view.calibrate ? (
             <div className="small">
-              <p style={{ margin: "4px 0 6px" }}>{tr("The TV shows a bar. How long is it, in cm or inches? It should be 10.2 cm (4 inches).")}</p>
+              <p style={{ margin: "4px 0 6px" }}>{tr("The TV shows a bar. How long is it, in cm or inches? It should be {0} cm ({1} inches).", cm(bar), bar)}</p>
               <div style={{ display: "flex", gap: 6 }}>
-                <input className="input num" inputMode="decimal" value={measured} onChange={(e) => setMeasured(e.target.value)} onKeyDown={(e) => e.key === "Enter" && correct()} placeholder="10.2" aria-label={tr("Length of the bar")} />
+                <input className="input num" inputMode="decimal" value={measured} onChange={(e) => setMeasured(e.target.value)} onKeyDown={(e) => e.key === "Enter" && correct()} placeholder={cm(bar)} aria-label={tr("Length of the bar")} />
                 <button className="btn btn-sm" onClick={correct} disabled={!measured}>{tr("Correct it")}</button>
                 <button className="btn btn-sm btn-primary" onClick={() => view({ calibrate: false })}>{tr("It is right")}</button>
               </div>

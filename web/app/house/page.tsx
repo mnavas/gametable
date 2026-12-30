@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import HouseTables from "../../components/HouseTables";
 import { LanguageSwitch } from "../../components/Language";
 import { Logo, Modal, friendlyError, useUI } from "../../components/ui";
 import { ApiError, api, getToken } from "../../lib/api";
@@ -25,6 +26,7 @@ export default function HousePage() {
   const [dm, setDm] = useState("");
   const [given, setGiven] = useState<{ email: string; password: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [places, setPlaces] = useState("");
 
   const load = useCallback(async () => {
     if (!getToken()) return router.push("/login");
@@ -33,6 +35,7 @@ export default function HousePage() {
       setMe(u);
       setHouse(h);
       setName(h.name);
+      setPlaces(h.places.join("\n"));
       setUsers(us);
       setLan(pub.lan_address);
       setError(null);
@@ -43,6 +46,24 @@ export default function HousePage() {
     }
   }, [router]);
   useEffect(() => void load(), [load]);
+  useEffect(() => { // somebody new may ask while this page is open
+    const t = setInterval(() => api.houseUsers().then(setUsers).catch(() => undefined), 15000);
+    return () => clearInterval(t);
+  }, []);
+
+  async function setDmState(u: HouseUser, data: Partial<Pick<HouseUser, "status" | "trusted">>, said: string) {
+    try {
+      await api.updateHouseUser(u.id, data);
+      toast(said, { kind: "ok" });
+    } catch (err) {
+      toast(friendlyError(err, tr("Couldn't save that.")), { kind: "error" });
+    }
+    setUsers(await api.houseUsers().catch(() => users));
+  }
+  async function pause(u: HouseUser) {
+    const ok = await confirm({ title: tr("Pause {0}?", u.display_name), body: tr("Their players and screens leave now. They can still prepare and export their adventures."), confirmLabel: tr("Pause") });
+    if (ok) await setDmState(u, { status: "paused" }, tr("Paused · {0}", u.display_name));
+  }
 
   async function change(data: Partial<HouseSettings>, said?: string) {
     if (!house) return;
@@ -106,8 +127,10 @@ export default function HousePage() {
   if (!house || !me) return <main className="empty" style={{ height: "100dvh" }}><Logo size={36} />{tr("Loading…")}</main>;
 
   const origin = joinOrigin(lan);
+  const pending = users.filter((u) => u.status === "pending");
   const reg: [HouseSettings["registration"], string, string][] = [
     ["code", tr("With the house code"), tr("Give the code to the DMs you know.")],
+    ["ask", tr("They ask, I approve"), tr("You see who it is before they can sign in.")],
     ["open", tr("Anybody"), tr("Whoever can open this page can make an account.")],
     ["closed", tr("Only me"), tr("You create the accounts below.")],
   ];
@@ -122,6 +145,23 @@ export default function HousePage() {
         <LanguageSwitch />
       </header>
       <main className="page">
+        {pending.length > 0 && (
+          <section className="card sect attn">
+            <h2>🔔 {tr("They want to be a DM here")}</h2>
+            {pending.map((u) => (
+              <div key={u.id} className="person">
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <b className="ellipsis" style={{ display: "block" }}>{u.display_name}</b>
+                  <span className="muted small" style={{ display: "block", overflowWrap: "anywhere" }}>{u.email}{u.about && ` · ${u.about}`}</span>
+                </span>
+                <button className="btn btn-sm btn-primary" onClick={() => void setDmState(u, { status: "active" }, tr("{0} can sign in now", u.display_name))}>{tr("Approve")}</button>
+                <button className="btn btn-sm" onClick={() => void removeDm(u)}>{tr("Say no")}</button>
+              </div>
+            ))}
+          </section>
+        )}
+        {house.tavern && <HouseTables users={users} places={house.places} />}
+
         <section className="card sect">
           <h2>{tr("Name")}</h2>
           <p className="muted small">{tr("Shown on the TV and on the page with tonight's tables. Your tavern, your club or your family.")}</p>
@@ -132,13 +172,29 @@ export default function HousePage() {
         </section>
 
         <section className="card sect">
+          <h2>🍺 {tr("Tavern mode")}</h2>
+          <label className="switch">
+            <input type="checkbox" checked={house.tavern} onChange={(e) => void change({ tavern: e.target.checked })} />
+            <span>{tr("DMs ask you for a table before they can play")}</span>
+          </label>
+          <p className="muted small">{tr("Players can't come in until you accept, so you know who plays, when and at which table. At home, leave it off.")}</p>
+          {house.tavern && (
+            <form onSubmit={(e) => { e.preventDefault(); void change({ places: places.split("\n").map((x) => x.trim()).filter(Boolean) }, tr("Saved")); }}>
+              <label className="small" htmlFor="places">{tr("Your tables, one per line")}</label>
+              <textarea id="places" className="input" style={{ width: "100%", margin: "4px 0 8px" }} rows={4} value={places} onChange={(e) => setPlaces(e.target.value)} placeholder={tr("Table by the window")} />
+              <button className="btn btn-sm">{tr("Save")}</button>
+            </form>
+          )}
+        </section>
+
+        <section className="card sect">
           <h2>{tr("Tables tonight")}</h2>
           <label className="switch">
             <input type="checkbox" checked={house.board} onChange={(e) => void change({ board: e.target.checked })} />
             <span>{tr("Public page with the tables that take new players")}</span>
           </label>
           <p className="muted small">
-            {tr("Each DM opens their own table from Invite players. Then it appears here, on phones and on the TV by the door:")}{" "}
+            {house.tavern ? tr("The open tables you accept appear here, on phones and on the TV by the door:") : tr("Each DM opens their own table from Invite players. Then it appears here, on phones and on the TV by the door:")}{" "}
             <Link href="/tonight">{origin.replace(/^https?:\/\//, "")}/tonight</Link>
           </p>
           {house.board && <Link href="/tonight" className="btn">🖨 {tr("Open it, or print the poster")}</Link>}
@@ -166,14 +222,20 @@ export default function HousePage() {
         <section className="card sect">
           <h2>{tr("DMs here")}</h2>
           <div>
-            {users.map((u) => (
+            {users.filter((u) => u.status !== "pending").map((u) => (
               <div key={u.id} className="person">
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <b className="ellipsis" style={{ display: "block" }}>{u.display_name} {u.is_admin && <span className="badge badge-dm">{tr("runs this house")}</span>}</b>
+                  <b className="ellipsis" style={{ display: "block" }}>{u.display_name} {u.is_admin && <span className="badge badge-dm">{tr("runs this house")}</span>} {u.status === "paused" && <span className="badge badge-dm">{tr("paused")}</span>}</b>
                   <span className="muted small ellipsis" style={{ display: "block" }}>{u.email} · {plural(u.campaigns, "campaign")}</span>
                 </span>
                 {u.id !== me.id && (
                   <>
+                    {house.tavern && u.status === "active" && (
+                      <button className={`btn btn-sm ${u.trusted ? "active" : ""}`} aria-pressed={u.trusted} title={tr("Their tables don't need your yes")} onClick={() => void setDmState(u, { trusted: !u.trusted }, u.trusted ? tr("{0} asks first from now on", u.display_name) : tr("{0} doesn't need to ask any more", u.display_name))}>{u.trusted ? "★" : "☆"} {tr("Trusted")}</button>
+                    )}
+                    {u.status === "paused"
+                      ? <button className="btn btn-sm" onClick={() => void setDmState(u, { status: "active" }, tr("{0} is back", u.display_name))}>{tr("Let them back")}</button>
+                      : <button className="btn btn-sm" onClick={() => void pause(u)}>{tr("Pause")}</button>}
                     <button className="btn btn-sm" onClick={() => void resetPassword(u)}>{tr("New password")}</button>
                     <button className="icon-btn" title={tr("Delete account")} aria-label={tr("Delete account")} onClick={() => void removeDm(u)}>🗑</button>
                   </>

@@ -1193,7 +1193,7 @@ export default function DMSessionPage() {
               onRemoved={(id) => { setScreens((prev) => prev.filter((s) => s.id !== id)); setTool("select"); }}
               onUpdate={updateScreen}
               onMode={setScreenMode}
-              onAim={() => { setTool("screen"); setSelectedId(null); }}
+              onAim={() => { setTool("screen"); setSelectedId(null); setShowScreens(false); /* it covers the map */ }}
               onClose={() => setShowScreens(false)}
             />
           )}

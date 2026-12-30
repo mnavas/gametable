@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import get_db
+from .house import can_seat
 from .models import Campaign, Creature, Map, ShareLink, Token, User
 from .security import decode_access_token
 
@@ -22,6 +23,8 @@ def user_from_token(db: Session, token: str) -> User | None:
     try:
         user = db.get(User, uuid.UUID(claims["sub"]))
     except (KeyError, ValueError):
+        return None
+    if user and user.status == "pending":
         return None
     if user and user.password_changed_at and claims.get("iat", 0) < int(user.password_changed_at.timestamp()):
         return None
@@ -127,4 +130,6 @@ def get_player_context(
     campaign = db.get(Campaign, link.campaign_id)
     if not campaign:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Campaign not found")
+    if not can_seat(db, campaign):
+        raise HTTPException(status.HTTP_423_LOCKED, "The house hasn't opened this table yet")
     return PlayerContext(campaign=campaign, share_link=link, seat_id=link.seat_id)

@@ -407,6 +407,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .person { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .add-dm { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .add-dm .input { flex: 1 1 170px; }
+.attn { border-color: var(--dm); }
+.asked { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.asked:last-child { border-bottom: 0; padding-bottom: 0; }
+.bk { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ask-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 10px; }
+.ask-grid label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.ask-grid .input, .ask-grid .select { width: 100%; min-width: 0; }
+.ask-grid label:has([type="datetime-local"]) { grid-column: span 2; }
+@media (max-width: 560px) { .person { flex-wrap: wrap; } .person > span:first-child { flex-basis: 100% !important; } }
 .bigcode { font-size: 20px; letter-spacing: .12em; padding: 6px 12px; user-select: all; }
 .lang { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--surface-2); }
 .lang button { border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 6px; cursor: pointer; }
@@ -418,7 +427,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .switch input:checked::after { transform: translateX(14px); background: #fff; }
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .choices.three { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.choice { text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.choice { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; }
 .choices.three .choice { padding: 8px; }
 .choice b { display: block; font-size: 13px; }
 .choice span { display: block; font-size: 11.5px; line-height: 1.35; color: var(--muted); margin-top: 2px; }

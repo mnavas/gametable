@@ -12,7 +12,7 @@ from datetime import datetime
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
 
 Condition = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
@@ -33,6 +33,7 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=8, max_length=200)
     display_name: str = Field(min_length=1, max_length=120)
     code: str = Field(default="", max_length=40)  # the house code, where one is asked for
+    about: str = Field(default="", max_length=300)  # "I run Fridays": for the house that approves
 
 
 class UserOut(ORMModel):
@@ -601,8 +602,39 @@ class ScreenOut(BaseModel):
 
 class HouseUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=80)
-    registration: str | None = Field(default=None, pattern="^(open|code|closed)$")
+    registration: str | None = Field(default=None, pattern="^(open|code|closed|ask)$")
     board: bool | None = None
+    tavern: bool | None = None
+    places: list[Annotated[str, Field(min_length=1, max_length=60)]] | None = Field(default=None, max_length=60)
+
+
+class HouseUserUpdate(BaseModel):
+    status: str | None = Field(default=None, pattern="^(active|paused)$")
+    trusted: bool | None = None
+
+
+class TableAsk(BaseModel):
+    kind: str = Field(pattern="^(party|open)$")
+    starts_at: AwareDatetime
+    hours: float = Field(default=4, gt=0, le=24)
+    people: int = Field(default=4, ge=1, le=60)
+    note: str = Field(default="", max_length=400)
+
+
+class TableReserve(TableAsk):
+    """The house books it for a DM."""
+    user_id: uuid.UUID
+    place: str = Field(default="", max_length=60)
+
+
+class TableDecision(BaseModel):
+    status: str | None = Field(default=None, pattern="^(approved|refused|closed)$")
+    kind: str | None = Field(default=None, pattern="^(party|open)$")
+    starts_at: AwareDatetime | None = None
+    hours: float | None = Field(default=None, gt=0, le=24)
+    people: int | None = Field(default=None, ge=0, le=60)
+    place: str | None = Field(default=None, max_length=60)
+    reply: str | None = Field(default=None, max_length=400)
 
 
 class PasswordChange(BaseModel):

@@ -13,6 +13,7 @@ import { LanguageSwitch } from "../../components/Language";
 import { ApiError, api, mediaUrl } from "../../lib/api";
 import { tr } from "../../lib/i18n";
 import { joinOrigin } from "../../lib/net";
+import { barInches, cm } from "../../lib/ruler";
 import type { CombatPublic, DiceRoll, GalleryImage, GameMap, ScreenSettings, ScreenView, Token } from "../../lib/types";
 import { screenSocketUrl, useWS, type WSMessage } from "../../lib/useWS";
 
@@ -43,6 +44,7 @@ export default function TvPage() {
   const [code, setCode] = useState<string | null>(null);
   const [house, setHouse] = useState<{ name: string; board: boolean }>({ name: "", board: false });
   const [on, setOn] = useState(false); // showing a table
+  const [held, setHeld] = useState<string | null>(null); // paired with this table, which the house hasn't opened
   const [offline, setOffline] = useState(false);
   const [lan, setLan] = useState<string | null>(null);
 
@@ -65,6 +67,7 @@ export default function TvPage() {
           setCode(s.code);
           setHouse({ name: s.house, board: s.board });
           setOn(s.connected);
+          setHeld(s.held);
           setOffline(false);
           return;
         }
@@ -103,7 +106,7 @@ export default function TvPage() {
       <p className="tv-idle-lead">{tr("This screen can be your table")}</p>
       {code ? <div className="tv-code" aria-label={code.split("").join(" ")}>{code.split("").map((c, i) => <span key={i}>{c}</span>)}</div> : <div className="tv-code wait"><span>·</span><span>·</span><span>·</span><span>·</span></div>}
       <p className="tv-idle-how">
-        {offline ? tr("Can't reach GameTable. Trying again…") : tr("DM: open your campaign, press 📺 Table screen and type this code.")}
+        {offline ? tr("Can't reach GameTable. Trying again…") : held ? tr("{0} starts here when the house opens the table.", held) : tr("DM: open your campaign, press 📺 Table screen and type this code.")}
       </p>
       <p className="tv-idle-at">{origin.replace(/^https?:\/\//, "")}</p>
       <div className="tv-idle-foot">
@@ -315,7 +318,7 @@ function Table({ secret, onOff }: { secret: string; onOff: () => void }) {
             <span>{tr("Scan to join")}</span>
           </div>
         )}
-        {view.calibrate && <Calibrate ppi={ppi} />}
+        {view.calibrate && <Calibrate ppi={ppi} diagonal={settings.diagonal_in} />}
       </div>
 
       {view.blank && <div className="tv-blank" />}
@@ -376,16 +379,17 @@ function BigRoll({ roll }: { roll: DiceRoll }) {
 }
 
 /** Bars to measure with a ruler, so an inch on the map is an inch on the table. */
-function Calibrate({ ppi }: { ppi: number | null }) {
+function Calibrate({ ppi, diagonal }: { ppi: number | null; diagonal: number | null }) {
+  const n = barInches(diagonal);
   if (!ppi) return <div className="tv-cal"><p>{tr("Type the size of this screen on the DM's page first.")}</p></div>;
   return (
     <div className="tv-cal">
       <p>{tr("Measure this bar with a ruler")}</p>
-      <div className="tv-bar" style={{ width: ppi * 4 }}>
-        {[0, 1, 2, 3].map((i) => <span key={i} style={{ width: ppi }} />)}
+      <div className="tv-bar" style={{ width: ppi * n }}>
+        {Array.from({ length: n }, (_, i) => <span key={i} style={{ width: ppi }} />)}
       </div>
-      <p><b>{tr("4 inches = 10.2 cm")}</b></p>
-      <div className="tv-square" style={{ width: ppi, height: ppi }}>1″<br />2.54 cm</div>
+      <p><b>{tr("{0} inches = {1} cm", n, cm(n))}</b></p>
+      <div className="tv-square" style={{ width: ppi, height: ppi }}>1″</div>
       <p>{tr("If it is longer or shorter, correct it on the DM's page.")}</p>
     </div>
   );

@@ -278,16 +278,53 @@ export interface TvScreen {
 export interface House {
   name: string;
   /** "first": nobody has an account yet. */
-  registration: "first" | "open" | "code" | "closed";
+  registration: "first" | "open" | "code" | "closed" | "ask";
   board: boolean;
+  tavern: boolean;
   lan_address: string | null;
 }
 
 export interface HouseSettings {
   name: string;
-  registration: "open" | "code" | "closed";
+  registration: "open" | "code" | "closed" | "ask";
   board: boolean;
   code: string;
+  /** Players sit down only at tables the house accepted. */
+  tavern: boolean;
+  places: string[];
+}
+
+/** A table for one night, in tavern mode. */
+export interface Booking {
+  id: string;
+  campaign_id: string | null;
+  user_id: string | null;
+  title: string;
+  dm: string;
+  kind: "party" | "open";
+  status: "asked" | "approved" | "refused" | "cancelled" | "closed";
+  starts_at: string;
+  hours: number;
+  people: number;
+  note: string;
+  reply: string;
+  place: string;
+  over: boolean;
+  seated: number;
+  dm_here: boolean;
+}
+
+export type PastTable = Pick<Booking, "id" | "title" | "dm" | "kind" | "starts_at" | "hours" | "people" | "place" | "status">;
+
+export interface MyTable {
+  tavern: boolean;
+  /** Players may come in now. */
+  open: boolean;
+  paused: boolean;
+  /** Needs no yes from the house. */
+  skips: boolean;
+  tables: Booking[];
+  reserved: Booking[];
 }
 
 export interface HouseUser {
@@ -296,6 +333,9 @@ export interface HouseUser {
   display_name: string;
   is_admin: boolean;
   campaigns: number;
+  status: "active" | "pending" | "paused";
+  trusted: boolean;
+  about: string;
   created_at: string;
 }
 
@@ -309,6 +349,9 @@ export interface OpenTable {
   free: number;
   token: string;
   dm_here: boolean;
+  /** In tavern mode. */
+  starts_at: string | null;
+  place: string;
 }
 
 export interface Tonight {

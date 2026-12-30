@@ -1,0 +1,575 @@
+{
+  "format": "gametable-bundle",
+  "version": 1,
+  "generator": "GameTable",
+  "license": "CC BY 4.0. Incluye materiales del SRD 5.1 de Wizards of the Coast LLC (CC BY 4.0). Mira la nota 'Créditos y licencia' y NOTICE.md.",
+  "campaign": {
+    "name": "El santuario sin sol (aventura corta)",
+    "description": "Una aventura corta y gratuita (CC BY 4.0) compatible con quinta edición, para cuatro personajes de nivel 2. Apaga el fuego frío de un sol muerto antes de que la plaga llegue al valle. Con mapa, fichas, imágenes, criaturas y notas completas para el DM. Empiézala y a jugar.",
+    "lang": "es"
+  },
+  "seats": [
+    {
+      "key": "fighter",
+      "name": "Brakka, la guerrera",
+      "color": "#b2432f",
+      "sort_order": 0
+    },
+    {
+      "key": "cleric",
+      "name": "Hermana Veil, la clériga",
+      "color": "#d8b545",
+      "sort_order": 1
+    },
+    {
+      "key": "rogue",
+      "name": "Pip, el pícaro",
+      "color": "#3e8e5f",
+      "sort_order": 2
+    },
+    {
+      "key": "wizard",
+      "name": "Orin, el mago",
+      "color": "#4a6cc0",
+      "sort_order": 3
+    }
+  ],
+  "creatures": [
+    {
+      "key": "giant-rat",
+      "name": "Rata gigante",
+      "type": "creature",
+      "visibility": "campaign_public",
+      "public_stats": "Una rata del tamaño de un perro, de dientes amarillos y pelo apelmazado. Se juntan donde dejan pudrirse a los muertos.",
+      "hidden_stats": "RATA GIGANTE — SRD 5.1 (Desafío 1/8)\nCA 12 · PG 7 (2d6) · Velocidad 9 m\nFUE 7 (-2) DES 15 (+2) CON 11 (+0) INT 2 (-4) SAB 10 (+0) CAR 4 (-3)\nOlfato agudo: ventaja en las pruebas de Percepción por olfato.\nTácticas de manada: ventaja para impactar si un aliado está a 1,5 m o menos del objetivo.\nMordisco: +4 a impactar, 1d4+2 perforante.\nCómo pelean: solo mientras sean más que el grupo; huyen si caen dos.",
+      "token_image": "tokens/giant-rat.png",
+      "display_image": null,
+      "hidden_image": null
+    },
+    {
+      "key": "stirge",
+      "name": "Estirge",
+      "type": "creature",
+      "visibility": "campaign_public",
+      "public_stats": "Una especie de mosquito del tamaño de un murciélago, con una trompa como aguja. Cae de la oscuridad, se engancha y bebe.",
+      "hidden_stats": "ESTIRGE — SRD 5.1 (Desafío 1/8)\nCA 14 (armadura natural) · PG 2 (1d4) · Velocidad 3 m, volar 12 m\nFUE 4 (-3) DES 16 (+3) CON 11 (+0) INT 2 (-4) SAB 8 (-1) CAR 6 (-2)\nChupar sangre: +5 a impactar, 1d4+3 perforante, y se engancha. Enganchada no ataca: al comienzo de cada uno de sus turnos el objetivo pierde 1d4+3 PG. Se suelta tras chupar 10 PG o si el objetivo muere. Cualquiera puede usar su acción para arrancarla.\nCómo pelea: espera a que alguien se quede quieto y va a por él.",
+      "token_image": "tokens/stirge.png",
+      "display_image": null,
+      "hidden_image": null
+    },
+    {
+      "key": "giant-spider",
+      "name": "Araña gigante",
+      "type": "creature",
+      "visibility": "campaign_public",
+      "public_stats": "Una araña pálida del tamaño de un poni, con ojos como palmas, que recorre sus telarañas con una paciencia terrible.",
+      "hidden_stats": "ARAÑA GIGANTE — SRD 5.1 (Desafío 1)\nCA 14 (armadura natural) · PG 26 (4d10+4) · Velocidad 9 m, trepar 9 m\nFUE 14 (+2) DES 16 (+3) CON 12 (+1) INT 2 (-4) SAB 11 (+0) CAR 4 (-3)\nTrepar cual arácnido: trepa por paredes y techos sin tirar.\nCaminar por telarañas: las telarañas no la frenan.\nMordisco: +5 a impactar, 1d8+3 perforante; salvación de CON con CD 11 o 2d8 de veneno (la mitad si la supera). Si esto deja al objetivo a 0 PG, queda estable pero envenenado y paralizado durante 1 hora.\nTelaraña (recarga 5-6): +5 a impactar, alcance 9/18 m; el objetivo queda apresado (prueba de FUE con CD 12 para romperla; la telaraña tiene CA 10, 5 PG y es vulnerable al fuego).\nCómo pelea: primero telaraña al lanzador de conjuros de atrás, luego muerde a quien esté apresado.",
+      "token_image": "tokens/giant-spider.png",
+      "display_image": "portraits/giant-spider.png",
+      "hidden_image": null
+    },
+    {
+      "key": "skeleton",
+      "name": "Esqueleto",
+      "type": "creature",
+      "visibility": "campaign_public",
+      "public_stats": "Huesos atados entre restos oxidados de armadura. En sus cuencas hay dos puntos de la luz verde del santuario.",
+      "hidden_stats": "ESQUELETO — SRD 5.1 (Desafío 1/4)\nCA 13 (restos de armadura) · PG 13 (2d8+4) · Velocidad 9 m\nFUE 10 (+0) DES 14 (+2) CON 15 (+2) INT 6 (-2) SAB 8 (-1) CAR 5 (-3)\nVulnerable: contundente. Inmune: veneno. No puede estar cansado ni envenenado.\nEspada corta: +4 a impactar, 1d6+2 perforante.\nArco corto: +4 a impactar, alcance 24/96 m, 1d6+2 perforante.\nCómo pelean: cumplen la última orden del Guardián sin miedo ni juicio. Lo que más les duele son las armas que aplastan (mazas, bastones).",
+      "token_image": "tokens/skeleton.png",
+      "display_image": null,
+      "hidden_image": null
+    },
+    {
+      "key": "cult-fanatic",
+      "name": "Guardián de la Llama sin Sol",
+      "type": "npc",
+      "visibility": "campaign_public",
+      "public_stats": "Una figura encapuchada, de rodillas ante el altar del sol muerto, que le murmura a una luz que no da calor.",
+      "hidden_stats": "GUARDIÁN DE LA LLAMA SIN SOL — un SECTARIO FANÁTICO con otro aspecto, SRD 5.1 (Desafío 2)\nCA 13 (cuero) · PG 33 (6d8+6) · Velocidad 9 m\nFUE 11 (+0) DES 14 (+2) CON 12 (+1) INT 10 (+0) SAB 13 (+1) CAR 14 (+2)\nDevoción oscura: ventaja para no ser hechizado ni asustado.\nAtaque múltiple: dos ataques cuerpo a cuerpo.\nDaga: +4 a impactar, 1d4+2 perforante.\nLanzamiento de conjuros (nivel 4, CD 11, +3 a impactar):\n  Trucos: llama sagrada, luz, taumaturgia\n  Nivel 1 (4 espacios): escudo de fe, infligir heridas, orden imperiosa\n  Nivel 2 (3 espacios): arma espiritual, inmovilizar persona\nCómo empieza: escudo de fe sobre sí mismo, arma espiritual (la llama verde toma forma de garra) y luego inmovilizar persona a quien pegue más fuerte. Usa infligir heridas si está acorralado. Con menos de 10 PG intenta hundir una mano en el altar (mira la zona 5) antes que rendirse.",
+      "token_image": "tokens/cult-fanatic.png",
+      "display_image": "portraits/cult-fanatic.png",
+      "hidden_image": "secret/cult-fanatic-true.png"
+    },
+    {
+      "key": "pc-fighter",
+      "name": "Brakka, la guerrera",
+      "type": "player",
+      "visibility": "campaign_public",
+      "public_stats": "BRAKKA — Guerrera humana 2\n\"He entrado en sitios peores que una secta.\"\n\nCA 19 (cota de malla, escudo, estilo Defensa) · PG 20 · Velocidad 9 m\nFUE 16 (+3) DES 14 (+2) CON 15 (+2) INT 9 (-1) SAB 13 (+1) CAR 11 (+0)\nSalvaciones: FUE +5, CON +4 · Competencia +2\nHabilidades: Atletismo +5, Percepción +3, Intimidación +2\n\nATAQUES\n• Martillo de guerra: +5 a impactar, 1d8+3 contundente (1d10+3 a dos manos)\n• Hacha de mano (arrojadiza, 6/18 m): +5 a impactar, 1d6+3 cortante\n\nRASGOS\n• Tomar Aliento — acción adicional: recuperas 1d10+2 (una vez por descanso corto)\n• Acción Súbita — una acción más en tu turno (una vez por descanso corto)\n• No ves en la oscuridad: quédate cerca de la luz de Veil (o lleva una antorcha)\n\nCONSEJO: las armas contundentes destrozan esqueletos. Tu martillo es justo lo que hace falta.",
+      "hidden_stats": "Personaje listo para jugar. Los jugadores ven la hoja completa al tocar la ficha.",
+      "token_image": "tokens/pc-fighter.png",
+      "display_image": "tokens/pc-fighter.png",
+      "hidden_image": null
+    },
+    {
+      "key": "pc-cleric",
+      "name": "Hermana Veil, la clériga",
+      "type": "player",
+      "visibility": "campaign_public",
+      "public_stats": "HERMANA VEIL — Clériga humana 2 (Dominio de la Vida)\n\"Robaron la luz. Vamos a recuperarla.\"\n\nCA 18 (cota de malla bajo el hábito, escudo) · PG 17 · Velocidad 9 m\nFUE 14 (+2) DES 11 (+0) CON 15 (+2) INT 9 (-1) SAB 16 (+3) CAR 13 (+1)\nSalvaciones: SAB +5, CAR +3 · Competencia +2\nHabilidades: Perspicacia +5, Medicina +5, Religión +1, Persuasión +3\n\nATAQUES\n• Maza: +4 a impactar, 1d6+2 contundente\n• Llama sagrada (truco, 18 m): el objetivo supera una salvación de DES (CD 13) o recibe 1d8 radiante\n\nCONJUROS — CD 13, ataque de conjuro +5 · espacios de nivel 1: 3\nTrucos: guía, llama sagrada, luz\nSiempre preparados: bendición, curar heridas\nPreparados: saeta guía, palabra de curación, escudo de fe, orden imperiosa, detectar magia\n\nRASGOS\n• Discípulo de la Vida — tus conjuros de curación curan 2 + el nivel del conjuro de más\n• Canalizar Divinidad (una vez por descanso corto), elige:\n   – Expulsar Muertos Vivientes: los que estén a 9 m y fallen una salvación de SAB (CD 13) huyen durante 1 minuto\n   – Preservar Vida: reparte 10 PG de curación entre criaturas a 9 m\n\nCONSEJO: Expulsar Muertos Vivientes es tu respuesta a una sala llena de esqueletos.",
+      "hidden_stats": "Personaje listo para jugar. Los jugadores ven la hoja completa al tocar la ficha.",
+      "token_image": "tokens/pc-cleric.png",
+      "display_image": "tokens/pc-cleric.png",
+      "hidden_image": null
+    },
+    {
+      "key": "pc-rogue",
+      "name": "Pip, el pícaro",
+      "type": "player",
+      "visibility": "campaign_public",
+      "public_stats": "PIP — Pícaro mediano piesligeros 2\n\"¿Cerrado? Qué maravilla.\"\n\nCA 14 (cuero) · PG 17 · Velocidad 7,5 m\nFUE 8 (-1) DES 17 (+3) CON 14 (+2) INT 12 (+1) SAB 13 (+1) CAR 11 (+0)\nSalvaciones: DES +5, INT +3 · Competencia +2\nHabilidades: Sigilo +7, Acrobacias +5, Investigación +3, Percepción +3, Juego de Manos +5\nHerramientas de ladrón +7\n\nATAQUES\n• Espada corta: +5 a impactar, 1d6+3 perforante\n• Arco corto (24/96 m): +5 a impactar, 1d6+3 perforante\n• Ataque Furtivo: +1d6 una vez por turno si tienes ventaja, o si un aliado está junto al objetivo\n\nRASGOS\n• Acción Astuta — acción adicional: correr, destrabarte o esconderte\n• Afortunado — repite un 1 natural en un ataque, prueba o salvación\n• Valiente — ventaja en las salvaciones para no asustarte\n• Sigiloso por Naturaleza — puedes esconderte detrás de una criatura más grande que tú\n\nCONSEJO: el Ataque Furtivo sirve siempre que un aliado esté junto a tu objetivo. Pelea en pareja con Brakka o Veil.",
+      "hidden_stats": "Personaje listo para jugar. Los jugadores ven la hoja completa al tocar la ficha.",
+      "token_image": "tokens/pc-rogue.png",
+      "display_image": "tokens/pc-rogue.png",
+      "hidden_image": null
+    },
+    {
+      "key": "pc-wizard",
+      "name": "Orin, el mago",
+      "type": "player",
+      "visibility": "campaign_public",
+      "public_stats": "ORIN — Mago tiefling 2 (Escuela de Evocación)\n\"El fuego responde casi todas las preguntas. Sobre todo las telarañas.\"\n\nCA 12 (15 con armadura de mago) · PG 12 · Velocidad 9 m · Visión en la oscuridad 18 m\nFUE 8 (-1) DES 14 (+2) CON 13 (+1) INT 16 (+3) SAB 12 (+1) CAR 12 (+1)\nSalvaciones: INT +5, SAB +3 · Competencia +2\nHabilidades: Conocimiento Arcano +5, Historia +5, Investigación +5, Perspicacia +3\n\nATAQUES\n• Descarga de fuego (truco, 36 m): +5 a impactar, 1d10 fuego — quema telarañas\n• Daga: +4 a impactar, 1d4+2 perforante\n\nCONJUROS — CD 13, ataque de conjuro +5 · espacios de nivel 1: 3\nTrucos: descarga de fuego, luz, mano de mago, taumaturgia (Linaje Infernal)\nLibro de conjuros: armadura de mago, detectar magia, dormir, escudo, manos ardientes, proyectil mágico\n(prepara 5 cada día; sugeridos: armadura de mago, dormir, escudo, manos ardientes, proyectil mágico)\n\nRASGOS\n• Recuperación Arcana — una vez al día, en un descanso corto, recuperas un espacio de nivel 1\n• Esculpir Conjuros — si tu evocación alcanza a aliados, hasta 1 + el nivel del conjuro de ellos no reciben daño\n• Resistencia Infernal — resistencia al daño de fuego\n\nCONSEJO: dormir no afecta a los muertos vivientes. Guárdalo para las ratas y los amigos del Guardián.",
+      "hidden_stats": "Personaje listo para jugar. Los jugadores ven la hoja completa al tocar la ficha.",
+      "token_image": "tokens/pc-wizard.png",
+      "display_image": "tokens/pc-wizard.png",
+      "hidden_image": null
+    }
+  ],
+  "maps": [
+    {
+      "name": "El santuario sin sol",
+      "image": "maps/sunless-shrine.png",
+      "width": 1408,
+      "height": 768,
+      "active": true,
+      "grid": {
+        "type": "square",
+        "size": 40.7,
+        "offset_x": 36,
+        "offset_y": 29,
+        "color": "#2a2d36",
+        "unit_per_cell": 5
+      },
+      "fog": {
+        "revealed": [
+          {
+            "type": "rect",
+            "x": 0,
+            "y": 0,
+            "w": 287,
+            "h": 328
+          }
+        ],
+        "hidden": []
+      },
+      "tokens": [
+        {
+          "creature": "pc-fighter",
+          "label": "Brakka",
+          "x": 137.8,
+          "y": 130.8,
+          "size": 1,
+          "color": "#b2432f",
+          "hidden_from_players": false,
+          "seat": "fighter"
+        },
+        {
+          "creature": "pc-cleric",
+          "label": "Veil",
+          "x": 178.5,
+          "y": 130.8,
+          "size": 1,
+          "color": "#d8b545",
+          "hidden_from_players": false,
+          "seat": "cleric"
+        },
+        {
+          "creature": "pc-rogue",
+          "label": "Pip",
+          "x": 137.8,
+          "y": 171.5,
+          "size": 1,
+          "color": "#3e8e5f",
+          "hidden_from_players": false,
+          "seat": "rogue"
+        },
+        {
+          "creature": "pc-wizard",
+          "label": "Orin",
+          "x": 178.5,
+          "y": 171.5,
+          "size": 1,
+          "color": "#4a6cc0",
+          "hidden_from_players": false,
+          "seat": "wizard"
+        },
+        {
+          "creature": "giant-rat",
+          "label": "Rata A",
+          "x": 341.3,
+          "y": 90.1,
+          "size": 1,
+          "color": "#5c4a30",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "giant-rat",
+          "label": "Rata B",
+          "x": 422.7,
+          "y": 171.5,
+          "size": 1,
+          "color": "#5c4a30",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "giant-rat",
+          "label": "Rata C",
+          "x": 463.4,
+          "y": 90.1,
+          "size": 1,
+          "color": "#5c4a30",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "stirge",
+          "label": "Estirge",
+          "x": 382.0,
+          "y": 130.8,
+          "size": 1,
+          "color": "#8a4a6a",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "giant-spider",
+          "label": "Araña de la galería",
+          "x": 809.3,
+          "y": 110.4,
+          "size": 2,
+          "color": "#2a2e36",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "skeleton",
+          "label": "Esqueleto 1",
+          "x": 544.8,
+          "y": 375.0,
+          "size": 1,
+          "color": "#8c887a",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "skeleton",
+          "label": "Esqueleto 2",
+          "x": 666.9,
+          "y": 415.7,
+          "size": 1,
+          "color": "#8c887a",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "skeleton",
+          "label": "Esqueleto 3",
+          "x": 748.3,
+          "y": 375.0,
+          "size": 1,
+          "color": "#8c887a",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "cult-fanatic",
+          "label": "El Guardián",
+          "x": 992.5,
+          "y": 456.4,
+          "size": 1,
+          "color": "#96e696",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "skeleton",
+          "label": "Guardia del altar I",
+          "x": 951.8,
+          "y": 415.7,
+          "size": 1,
+          "color": "#8c887a",
+          "hidden_from_players": true
+        },
+        {
+          "creature": "skeleton",
+          "label": "Guardia del altar D",
+          "x": 1114.5,
+          "y": 415.7,
+          "size": 1,
+          "color": "#8c887a",
+          "hidden_from_players": true
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "title": "El encargo: lee esto primero",
+      "visibility": "public",
+      "sort_order": 0,
+      "body": "La aldea de Barbecho Bajo se apaga. Hace tres noches el pozo viejo se volvió negro y amargo, los cultivos junto al camino de la colina empezaron a ponerse grises por los bordes, y quien pasa demasiado cerca de la colina vuelve a casa con frío y no quiere decir por qué.\n\nTodos conocen la historia: bajo la colina hay un santuario que guardaba una \"piedra del alba\", una luz que mantenía la oscuridad fuera del valle. Alguien ha estado bajando. Y ahora algo ahí abajo va mal.\n\nLes han pedido (o pagado, o retado) que entren, averigüen qué le pasó a la luz y lo arreglen.\n\nCÓMO SE JUEGA EN ESTA MESA\n• Elige tu héroe en la ventana \"Elige tu personaje\" (tu ficha tendrá un aro verde).\n• Toca tu propia ficha cuando quieras para ver tu hoja de personaje.\n• Arrastra tu ficha para moverte. Toca otras fichas para ver lo que tu personaje sabe de ellas.\n• Tira los dados en el panel de dados: toca uno o escribe una fórmula como 1d20+4. Todos ven el resultado.\n• Cartas (pestaña 🃏): la misión está en la mesa del grupo. Allí llega también el botín que encuentren; toma lo que lleve tu héroe, o dáselo a otro.\n• El DM descubre el mapa a medida que exploran. Si algo sigue oscuro, es por una razón."
+    },
+    {
+      "title": "① Empieza aquí: cómo dirigir la aventura",
+      "visibility": "hidden",
+      "sort_order": 1,
+      "body": "EL SANTUARIO SIN SOL — una aventura de 2 a 3 horas, compatible con quinta edición, para cuatro personajes de nivel 2.\n\nLA IDEA: bajo una colina que los lugareños no nombran, un santuario enterrado guardaba una \"piedra del alba\" que mantenía fuera la oscuridad. Una pequeña secta la encontró y, al intentar despertar un poder más viejo y más frío, apagó su luz. Ahora arde en el altar una enfermiza \"llama sin sol\" verde, los muertos del santuario se levantan y la plaga avanza hacia el valle. El grupo baja (o lo atraen) para apagarla.\n\nGANCHO (elige uno): un hermano desaparecido siguió a la secta; el pozo de la aldea está negro y amargo (con esto empieza la nota de los jugadores); un erudito moribundo paga por recuperar la piedra del alba.\n\nANTES DE EMPEZAR (5 minutos)\n1. Toca \"Invitar jugadores\" (arriba a la derecha) → Copiar, y envía el enlace a tu grupo. O muestra el código QR.\n2. Cada jugador escribe su nombre y elige un héroe: Brakka (guerrera), Hermana Veil (clériga), Pip (pícaro), Orin (mago). Sus hojas están en sus fichas: tocan la suya para leerla.\n3. El mapa ya está en la mesa, con solo la escalera de entrada (zona 1) descubierta. Todos los monstruos están colocados y ocultos.\n4. Los jugadores ya tienen una nota: \"El encargo\". Pide a alguien que la lea en voz alta.\n\nCÓMO DIRIGIRLA EN GAMETABLE\n• Pantalla: si tienes una tele o un proyector, toca 📺 Pantalla y pon el mapa en la mesa.\n• Cartas: la misión \"Devolver la luz\" ya está en la mesa del grupo. Cada tesoro espera en tu mazo (pestaña Cartas, 🔒 Tu mazo) con su precio de venta cerrado 🔒, así solo lo ves tú. Cuando el grupo encuentre uno, toca 👥 Mesa, o ábrelo y dáselo al héroe que lo recogió.\n• Descubrir una sala: pulsa R y arrastra por encima cuando el grupo entre. C cubre una zona otra vez; Ctrl+Z deshace.\n• Empezar un encuentro: toca la ficha de un monstruo y pulsa H: aparece en todas las pantallas. (Las fichas ocultas se ven apagadas y con borde punteado en la tuya.)\n• Datos de las criaturas: toca una en la pestaña Criaturas; sus datos completos del SRD están en las notas secretas 🔒. Los jugadores solo ven la descripción pública.\n• Imágenes: abre la pestaña Imágenes y toca Mostrar. \"El glifo de aviso\" se encuentra en la zona 3; \"Bajo la capucha\" es el Guardián sin máscara (zona 5); el \"Mapa del explorador\" es un premio cuando ya recorrieron el lugar (o una ayuda si se pierden). Toca \"Volver al mapa\" arriba al terminar.\n• Cada nota de zona empieza con una línea ▶ EN GAMETABLE que dice qué fichas mostrar.\n• ¿Alguien eligió otro héroe por error? Pasa por encima en \"En la mesa\" y toca Liberar.\n\nAJUSTAR LA DIFICULTAD: con cuatro personajes de nivel 1, deja dos esqueletos en la Sala de los Huesos (quita el Esqueleto 3 con Supr) y dale 24 PG al Guardián. Con nivel 4, duplica cada grupo y que el Guardián empiece con el arma espiritual ya activa.\n\nTONO: silencioso, frío y torcido. Cuanto más bajan, menos lejos llega el sonido."
+    },
+    {
+      "title": "② Zonas 1-2: el descenso y la madriguera",
+      "visibility": "hidden",
+      "sort_order": 2,
+      "body": "▶ EN GAMETABLE: la zona 1 (la escalera) ya está descubierta y los héroes están en ella. La zona 2 es la cueva al este de la escalera. R → arrastra por encima. Cuando ataquen las ratas, selecciona Rata A, Rata B y Rata C → H en cada una. Muestra la Estirge (H) solo cuando caiga sobre alguien.\n\nZONA 1 — EL DESCENSO (escalera de entrada)\nLee en voz alta: \"Unos escalones gastados bajan hacia un aire frío que huele a piedra mojada y a carne vieja. Muy abajo, algo brilla con el verde de un farol ahogado.\"\nNo hay encuentro. Una prueba de Sabiduría (Percepción) con CD 12 descubre arañazos en los escalones que van HACIA ABAJO: algo ha estado arrastrando a los muertos por aquí.\n\nZONA 2 — LA MADRIGUERA\nTres RATAS GIGANTES y una ESTIRGE anidan en una sala lateral derrumbada. Las ratas se lanzan; la estirge espera a que alguien se quede quieto y cae. Una pelea fácil para entrar en calor.\nTesoro: entre los escombros, con Investigación CD 10, una bolsa de cinturón húmeda: 11 po, un anillo de plata verdoso (25 po) y un amuleto infantil de madera en forma de sol (un gancho para volver a la aldea)."
+    },
+    {
+      "title": "③ Zona 3: la galería de telarañas",
+      "visibility": "hidden",
+      "sort_order": 3,
+      "body": "▶ EN GAMETABLE: R → arrastra sobre la galería larga (arriba en el mapa). Selecciona Araña de la galería → H cuando se mueva; empieza arriba, en las telarañas. Cuando registren el cuerpo, pestaña Imágenes → Mostrar \"El glifo de aviso\".\n\nZONA 3 — LA GALERÍA DE TELARAÑAS\nLee en voz alta: \"Una telaraña gris llena de pared a pared esta vieja galería de estatuas. Las caras talladas están todas envueltas, como si la araña hubiera querido cegarlas.\"\nAquí caza una ARAÑA GIGANTE (trepa por paredes y techo: recuerda Trepar cual arácnido). Cruzar un cuadro lleno de telaraña cuesta el doble de movimiento. La araña abre con Telaraña (apresa al lanzador de conjuros de atrás) y luego muerde al apresado.\nPista: envuelto contra la pared del fondo hay un SECTARIO A MEDIO COMER. Con Investigación CD 10 aparece la nota del glifo (muestra la imagen \"El glifo de aviso\") y una línea de escritura: \"Que el sol frío guarde lo que el cálido gastó.\" Es la contraseña: los esqueletos de la zona 4 no atacan a quien la diga."
+    },
+    {
+      "title": "④ Zona 4: la Sala de los Huesos",
+      "visibility": "hidden",
+      "sort_order": 4,
+      "body": "▶ EN GAMETABLE: R → arrastra sobre la sala de huesos (centro izquierda). Los esqueletos se ven en cuanto hay luz: selecciona Esqueleto 1, 2 y 3 → H. Si el grupo dice la contraseña, déjalos quietos.\n\nZONA 4 — LA SALA DE LOS HUESOS\nLee en voz alta: \"El suelo es una alfombra de huesos limpios y ordenados: calaveras a un lado, huesos largos al otro. Entre ellos hay tres esqueletos de pie, totalmente quietos, mirando a la puerta del fondo.\"\nTres ESQUELETOS montan guardia. Si un personaje dice la escritura de la zona 3 (\"Que el sol frío guarde lo que el cálido gastó\"), dejan PASAR al grupo sin pelear, pero se vuelven hostiles en cuanto alguien ataque al Guardián en la zona 5. Si no, atacan al verlos (primero arcos, luego espadas).\nRecuerda: los esqueletos son VULNERABLES al daño contundente. Premia a quien cambie a mazas o bastones, o los empuje a la cripta inundada.\nSalidas: la puerta este al santuario (zona 5); una escalera estrecha al sur hacia la cripta inundada (zona 6)."
+    },
+    {
+      "title": "⑤ Zona 5: el santuario sin sol (final)",
+      "visibility": "hidden",
+      "sort_order": 5,
+      "body": "▶ EN GAMETABLE: R → arrastra sobre la sala redonda. Muestra primero a El Guardián (H), de rodillas y de espaldas; luego Guardia del altar I y D cuando salgan de las sombras. Cuando le quiten la capucha, pestaña Imágenes → Mostrar \"Bajo la capucha\" (los jugadores no la ven hasta entonces).\n\nZONA 5 — EL SANTUARIO SIN SOL\nLee en voz alta: \"Una sala amplia y redonda. Sobre un altar negro descansa un disco de hierro con un sol tallado, y de su centro brota un fuego verde y frío que lo ilumina todo y no calienta nada. Una figura encapuchada está de rodillas delante. No se da la vuelta.\"\nEl GUARDIÁN DE LA LLAMA SIN SOL (un sectario fanático con otro aspecto) está entre dos ESQUELETOS que guardan el altar. Sus conjuros están en sus notas secretas. Si le quitan la capucha, muestra la imagen \"Bajo la capucha\".\n\nEL ALTAR / CÓMO SE GANA: la piedra del alba sigue dentro del disco de hierro, sofocada. Quien esté junto al altar puede intentar ENCENDERLA con su acción: CD 13 con Sabiduría, con Inteligencia (Religión), o gastando como combustible un espacio de conjuro de nivel 1 o más. Tres éxitos (de cualquiera, en varias rondas) la encienden de nuevo: la llama verde se apaga, todos los esqueletos se desploman y el Guardián queda cegado y asustado hasta el final de su siguiente turno. Esa es la verdadera victoria: un grupo puede GANAR protegiendo a quien está en el altar, sin derribar al Guardián.\nSi el Guardián muere antes de encender la piedra, la llama se aviva y los esqueletos que queden hacen un último ataque con ventaja antes de caer."
+    },
+    {
+      "title": "⑥ Zona 6: la cripta inundada (opcional)",
+      "visibility": "hidden",
+      "sort_order": 6,
+      "body": "▶ EN GAMETABLE: R → arrastra sobre la cripta inundada (abajo). Aquí no hay fichas; si quieres una estirge o un esqueleto perdido, arrástralo desde la pestaña Criaturas al agua.\n\nZONA 6 — LA CRIPTA INUNDADA (opcional)\nAgua negra, de la rodilla a la cintura. La secta tiraba aquí lo que no le servía. No hay encuentro fijo, pero si al grupo le va demasiado bien, una ESTIRGE sola o un ESQUELETO perdido puede salir de la oscuridad.\nTesoro (Investigación CD 12, o simplemente meterse): una jarra de barro sellada con una POCIÓN DE CURACIÓN (2d4+2) y un libro de oraciones empapado; y, atrapada bajo una losa, una VIEJA MAZA +1 con un sol naciente grabado, perfecta para acabar con los esqueletos y un buen recuerdo de la única idea luminosa de este lugar."
+    },
+    {
+      "title": "⑦ Recompensas y cierre",
+      "visibility": "hidden",
+      "sort_order": 7,
+      "body": "RESUMEN DE TESOROS\n- Madriguera: 11 po, anillo de plata (25 po), amuleto de madera en forma de sol.\n- Cripta: poción de curación; maza +1 (sol naciente).\n- El Guardián: un símbolo sagrado de hierro de la llama sin sol (50 po para el comprador adecuado; a los demás les parece maldito) y el dato clave: recibía órdenes de algo que aún duerme más abajo. Tu gancho para continuar.\n\nFINAL: si encienden la piedra del alba, la plaga de la colina retrocede en un día y el pozo vuelve a dar agua clara. Si solo mataron al Guardián y dejaron la llama encendida, ganan la pelea pero el valle sigue apagándose: hay que volver otra sesión.\n\nPX: unos 700 a 900 PX en monstruos; suficiente para acercar a cuatro personajes de nivel 2 al nivel 3 en una sola sesión."
+    },
+    {
+      "title": "Créditos y licencia (CC BY 4.0)",
+      "visibility": "public",
+      "sort_order": 8,
+      "body": "EL SANTUARIO SIN SOL — una aventura corta y gratuita para GameTable. Versión en español de \"The Sunless Shrine\".\n\nEl texto, los mapas, las fichas y las imágenes de esta aventura son obras originales, publicadas con la licencia Creative Commons Atribución 4.0 Internacional (CC BY 4.0). Puedes copiarlas, cambiarlas y reutilizarlas, también para vender, siempre que des crédito.\n\nEsta obra incluye materiales extraídos del Documento de referencia del sistema 5.1 (“SRD 5.1”) de Wizards of the Coast LLC, que está disponible en https://dnd.wizards.com/es/resources/systems-reference-document. El SRD 5.1 tiene la licencia Creative Commons Atribución/Reconocimiento 4.0 Licencia Pública Internacional, que está disponible en https://creativecommons.org/licenses/by/4.0/legalcode.es.\n\nEl Guardián de la Llama sin Sol es un sectario fanático del SRD con otro aspecto. Compatible con quinta edición."
+    }
+  ],
+  "gallery": [
+    {
+      "name": "Mapa del explorador: el santuario sin sol",
+      "image": "handouts/explorers-map.png",
+      "is_shared": false
+    },
+    {
+      "name": "El glifo de aviso",
+      "image": "handouts/warning-glyph.png",
+      "is_shared": false
+    },
+    {
+      "name": "Bajo la capucha: el Guardián sin máscara (mostrar en la zona 5)",
+      "image": "handouts/keeper-unmasked.png",
+      "is_shared": false
+    }
+  ],
+  "cards": [
+    {
+      "kind": "quest",
+      "title": "Devolver la luz",
+      "tagline": "Misión · Barbecho Bajo",
+      "body": "El pozo viejo está negro y amargo, los cultivos del camino se vuelven grises y la piedra del alba, bajo la colina, se apagó. Bajen, averigüen por qué y enciéndanla de nuevo.",
+      "fields": [
+        {
+          "label": "La da",
+          "value": "La gente de Barbecho Bajo",
+          "secret": false
+        },
+        {
+          "label": "Recompensa",
+          "value": "La gratitud del valle y una comida caliente en el molino",
+          "secret": false
+        },
+        {
+          "label": "La verdad",
+          "value": "Una secta apagó la piedra. Tres éxitos en el altar (CD 13) la encienden; esa es la verdadera victoria.",
+          "secret": true
+        }
+      ],
+      "dm_notes": "Si solo matan al Guardián y dejan la llama verde encendida, el valle sigue apagándose: una razón para volver.",
+      "image": null,
+      "location": "party",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 0
+    },
+    {
+      "kind": "item",
+      "title": "Bolsa de cinturón húmeda",
+      "tagline": "Encontrada en la madriguera",
+      "body": "La bolsa de un sectario, empapada y medio mordida por las ratas.",
+      "fields": [
+        {
+          "label": "Contiene",
+          "value": "11 po",
+          "secret": false
+        }
+      ],
+      "dm_notes": "",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 1
+    },
+    {
+      "kind": "item",
+      "title": "Anillo de plata verdoso",
+      "tagline": "Baratija · encontrado en la madriguera",
+      "body": "Manchado de verde y un poco más frío de lo que debería.",
+      "fields": [
+        {
+          "label": "Peso",
+          "value": "—",
+          "secret": false
+        },
+        {
+          "label": "Se vende por",
+          "value": "25 po",
+          "secret": true
+        }
+      ],
+      "dm_notes": "Es solo un anillo. Déjalos con la duda.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 2
+    },
+    {
+      "kind": "item",
+      "title": "Amuleto de madera",
+      "tagline": "Encontrado en la madriguera",
+      "body": "Un amuleto infantil: un sol tallado a mano en un cordel, gastado por dedos pequeños.",
+      "fields": [
+        {
+          "label": "Pertenece a",
+          "value": "La hija del molinero, que siguió a la secta colina abajo",
+          "secret": true
+        }
+      ],
+      "dm_notes": "Un gancho para volver a la aldea. Devolverlo les gana una amiga en Barbecho Bajo.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 3
+    },
+    {
+      "kind": "clue",
+      "title": "El glifo de aviso",
+      "tagline": "Pista · en un sectario a medio comer",
+      "body": "Un trozo de escritura, grabado en cera:\n“Que el sol frío guarde lo que el cálido gastó.”",
+      "fields": [
+        {
+          "label": "Encontrada en",
+          "value": "La galería de telarañas",
+          "secret": false
+        },
+        {
+          "label": "Apunta a",
+          "value": "La contraseña: los esqueletos de la Sala de los Huesos dejan pasar a quien la diga.",
+          "secret": true
+        }
+      ],
+      "dm_notes": "",
+      "image": "handouts/warning-glyph.png",
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 4
+    },
+    {
+      "kind": "item",
+      "title": "Poción de curación",
+      "tagline": "Poción · común",
+      "body": "Un líquido rojo que brilla al agitarlo. Bébelo (una acción) para recuperar puntos de golpe.",
+      "fields": [
+        {
+          "label": "Cura",
+          "value": "2d4 + 2",
+          "secret": false
+        },
+        {
+          "label": "Se vende por",
+          "value": "25 po",
+          "secret": true
+        }
+      ],
+      "dm_notes": "Está en una jarra de barro sellada, en la cripta inundada.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 5
+    },
+    {
+      "kind": "item",
+      "title": "Maza del sol naciente",
+      "tagline": "Arma (maza) · infrecuente",
+      "body": "Una vieja maza +1 con un sol naciente grabado, atrapada bajo una losa de la cripta. Se siente tibia en la mano.",
+      "fields": [
+        {
+          "label": "Daño",
+          "value": "1d6 + 1 contundente",
+          "secret": false
+        },
+        {
+          "label": "Bono",
+          "value": "+1 a impactar",
+          "secret": false
+        },
+        {
+          "label": "Se vende por",
+          "value": "250 po",
+          "secret": true
+        }
+      ],
+      "dm_notes": "Los esqueletos son vulnerables al daño contundente: premia a quien la recoja.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 6
+    },
+    {
+      "kind": "item",
+      "title": "Símbolo sagrado de hierro",
+      "tagline": "Tomado del Guardián",
+      "body": "Un disco solar de hierro negro en una cadena pesada. Quien lo sostiene siente que lo miran.",
+      "fields": [
+        {
+          "label": "Peso",
+          "value": "0,5 kg",
+          "secret": false
+        },
+        {
+          "label": "Se vende por",
+          "value": "50 po, al comprador adecuado",
+          "secret": true
+        }
+      ],
+      "dm_notes": "El Guardián recibía órdenes de algo que aún duerme más abajo. Tu gancho para continuar.",
+      "image": null,
+      "location": "dm",
+      "holder": null,
+      "made_by": null,
+      "sort_order": 7
+    }
+  ]
+}

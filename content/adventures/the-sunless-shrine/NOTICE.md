@@ -31,6 +31,5 @@ Required attribution notice:
 To keep this freely publishable, the adventure uses **only** SRD 5.1 monsters and
 rules. It contains no Product Identity — no monsters, settings, named characters, or
 art outside the SRD (e.g. no beholders, mind flayers, named deities, or published
-setting locations). "Dungeons & Dragons" and "D&D" are trademarks of Wizards of the
-Coast; this is unofficial fan content, compatible with fifth edition, and is not
-affiliated with or endorsed by Wizards of the Coast.
+setting locations). It is
+compatible with fifth edition.

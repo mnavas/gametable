@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LanguageSwitch } from "../../components/Language";
 import Qr from "../../components/Qr";
+import { dayAndTime } from "../../components/TableAsk";
 import { Logo } from "../../components/ui";
 import { api } from "../../lib/api";
 import { tr } from "../../lib/i18n";
@@ -60,7 +61,8 @@ export default function TonightPage() {
                   <h2>{t.name}</h2>
                   <p className="tn-meta">
                     {tr("DM: {0}", t.dm)}
-                    {t.when && <span> · 🕖 {t.when}</span>}
+                    {(t.starts_at || t.when) && <span> · 🕖 {t.starts_at ? dayAndTime(t.starts_at) : t.when}</span>}
+                    {t.place && <span> · 📍 {t.place}</span>}
                     {t.level && <span> · {t.level}</span>}
                   </p>
                   {t.blurb && <p className="tn-blurb">{t.blurb}</p>}

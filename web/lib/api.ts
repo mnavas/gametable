@@ -1,9 +1,12 @@
 // Typed REST client for the GameTable API.
 import type {
   Adventure,
+  Booking,
   House,
   HouseSettings,
   HouseUser,
+  MyTable,
+  PastTable,
   ScreenSettings,
   ScreenView,
   Tonight,
@@ -120,8 +123,8 @@ interface AuthResponse {
 
 export const api = {
   // --- Auth ---
-  async register(email: string, password: string, display_name: string, code = ""): Promise<AuthResponse> {
-    return request("/auth/register", { method: "POST", body: JSON.stringify({ email, password, display_name, code }) }, false);
+  async register(email: string, password: string, display_name: string, code = "", about = ""): Promise<AuthResponse | null> {
+    return request("/auth/register", { method: "POST", body: JSON.stringify({ email, password, display_name, code, about }) }, false);
   },
   async login(email: string, password: string): Promise<AuthResponse> {
     return request("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false);
@@ -143,6 +146,18 @@ export const api = {
   createHouseUser: (email: string, display_name: string) =>
     request<{ email: string; password: string }>("/house/users", { method: "POST", body: JSON.stringify({ email, display_name }) }),
   resetHouseUser: (id: string) => request<{ email: string; password: string }>(`/house/users/${id}/password`, { method: "POST" }),
+  updateHouseUser: (id: string, data: Partial<Pick<HouseUser, "status" | "trusted">>) => request<unknown>(`/house/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  houseWaiting: () => request<{ dms: number; tables: number }>("/house/waiting"),
+  houseTables: () => request<Booking[]>("/house/tables"),
+  reserveTable: (data: Pick<Booking, "kind" | "starts_at" | "hours" | "people" | "note" | "place"> & { user_id: string }) =>
+    request<Booking>("/house/tables", { method: "POST", body: JSON.stringify(data) }),
+  decideTable: (id: string, data: Partial<Booking>) => request<Booking>(`/house/tables/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  houseHistory: (since: string, until: string) => request<PastTable[]>(`/house/history?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}`),
+  myTable: (campaignId: string) => request<MyTable>(`/campaigns/${campaignId}/table`),
+  askTable: (campaignId: string, data: Pick<Booking, "kind" | "starts_at" | "hours" | "people" | "note">) =>
+    request<Booking>(`/campaigns/${campaignId}/table`, { method: "POST", body: JSON.stringify(data) }),
+  useTable: (campaignId: string, id: string) => request<Booking>(`/campaigns/${campaignId}/table/${id}/use`, { method: "POST" }),
+  cancelTable: (campaignId: string, id: string) => request<void>(`/campaigns/${campaignId}/table/${id}`, { method: "DELETE" }),
   deleteHouseUser: (id: string) => request<void>(`/house/users/${id}`, { method: "DELETE" }),
 
   // --- Adventures ready to start ---
@@ -154,7 +169,7 @@ export const api = {
   // --- Screens (a TV as the table) ---
   newScreen: () => request<{ code: string; secret: string }>("/screens", { method: "POST" }, false),
   screenState: (secret: string) =>
-    request<{ code: string; connected: boolean; house: string; board: boolean }>(`/screens/state?secret=${encodeURIComponent(secret)}`, {}, false),
+    request<{ code: string; connected: boolean; held: string | null; house: string; board: boolean }>(`/screens/state?secret=${encodeURIComponent(secret)}`, {}, false),
   listScreens: (campaignId: string) => request<TvScreen[]>(`/campaigns/${campaignId}/screens`),
   connectScreen: (campaignId: string, code: string, name: string) =>
     request<TvScreen & { secret?: string }>(`/campaigns/${campaignId}/screens`, { method: "POST", body: JSON.stringify({ code, name }) }),

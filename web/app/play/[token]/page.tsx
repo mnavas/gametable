@@ -45,7 +45,7 @@ export default function PlayerPage() {
   const { token } = useParams<{ token: string }>();
   const { toast, confirm } = useUI();
 
-  const [fatal, setFatal] = useState<{ title: string; body: string; retry?: boolean } | null>(null);
+  const [fatal, setFatal] = useState<{ title: string; body: string; retry?: boolean; waiting?: boolean } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [campaignName, setCampaignName] = useState("");
   const [map, setMap] = useState<GameMap | null>(null);
@@ -239,7 +239,7 @@ export default function PlayerPage() {
   const { send, status } = useWS(loaded ? playerSocketUrl(token, claim?.claim_token) : null, onMessage);
 
   const load = useCallback(async () => {
-    setFatal(null);
+    setFatal((f) => (f?.waiting ? f : null));
     try {
       const saved = window.localStorage.getItem(seatStoreKey);
       if (saved) {
@@ -259,9 +259,13 @@ export default function PlayerPage() {
       const ss = await api.playerSeats(token).catch(() => [] as Seat[]);
       setSeats(ss);
       if (ss.length > 0 && !claimRef.current) setShowPicker(true);
+      setFatal(null);
       setLoaded(true);
     } catch (e) {
-      if (e instanceof ApiError && (e.status === 404 || e.status === 401 || e.status === 403)) {
+      if (e instanceof ApiError && e.status === 423) {
+        setLoaded(false);
+        setFatal({ title: tr("Your table isn't open yet"), body: tr("The house opens it. Stay here: the game appears by itself."), waiting: true });
+      } else if (e instanceof ApiError && (e.status === 404 || e.status === 401 || e.status === 403)) {
         setFatal({
           title: tr("This table link doesn't work"),
           body: tr("The DM may have replaced it with a new one. Ask them for the current link."),
@@ -275,6 +279,19 @@ export default function PlayerPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Outside, waiting for the house. Or inside, and the line dropped: was the table closed?
+  const waiting = !!fatal?.waiting;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => void load(), 5000);
+    return () => clearInterval(t);
+  }, [waiting, load]);
+  useEffect(() => {
+    if (!loaded || status !== "closed") return;
+    const t = setTimeout(() => api.playerState(token, claimRef.current?.claim_token).catch((e) => { if (e instanceof ApiError && e.status === 423) void load(); }), 600);
+    return () => clearTimeout(t);
+  }, [loaded, status, token, load]);
 
   // Announce the player's name to the table (debounced) and remember it.
   useEffect(() => {

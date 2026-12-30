@@ -57,5 +57,4 @@ re-pack the `.zip` next to the folder so the in-app **Add The Sunless Shrine** b
 
 Original text and art: **CC BY 4.0**. Rules and monster stat blocks: **SRD 5.1**
 (Wizards of the Coast), used under CC BY 4.0. See [NOTICE.md](NOTICE.md) for the
-required attribution. Unofficial, compatible-with-5E fan content — not affiliated
-with or endorsed by Wizards of the Coast.
+required attribution. Compatible with fifth edition.

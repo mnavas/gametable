@@ -18,6 +18,8 @@ export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [house, setHouse] = useState<House | null>(null);
   const [code, setCode] = useState("");
+  const [about, setAbout] = useState("");
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
     api.house().then(setHouse).catch(() => undefined);
   }, []);
@@ -27,7 +29,8 @@ export default function RegisterPage() {
     setBusy(true);
     setError(null);
     try {
-      const res = await api.register(email, password, displayName, code);
+      const res = await api.register(email, password, displayName, code, about);
+      if (!res) return setAsked(true); // the house has to say yes first
       setToken(res.access_token);
       router.push("/campaigns");
     } catch (err) {
@@ -42,6 +45,13 @@ export default function RegisterPage() {
   if (house?.registration === "closed")
     return (
       <AuthShell title={tr("Ask for your account")} subtitle={tr("The person who runs {0} creates the DM accounts here.", house.name || "GameTable")}>
+        <Link href="/login" className="btn btn-primary btn-lg btn-block">{tr("Sign in")}</Link>
+      </AuthShell>
+    );
+
+  if (asked)
+    return (
+      <AuthShell title={tr("Your request was sent")} subtitle={tr("When {0} approves it you can sign in with your email and password.", house?.name || tr("the house"))}>
         <Link href="/login" className="btn btn-primary btn-lg btn-block">{tr("Sign in")}</Link>
       </AuthShell>
     );
@@ -69,7 +79,13 @@ export default function RegisterPage() {
             <input id="code" className="input input-lg" style={{ textTransform: "uppercase", letterSpacing: ".15em" }} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} required />
           </>
         )}
-        <button className="btn btn-primary btn-lg" style={{ marginTop: 16 }} disabled={busy}>{busy ? tr("Creating account…") : tr("Create account")}</button>
+        {house?.registration === "ask" && (
+          <>
+            <label className="field-label" htmlFor="about">{tr("About you")} <span className="faint">— {tr("the house reads it before approving you")}</span></label>
+            <input id="about" className="input input-lg" value={about} maxLength={300} onChange={(e) => setAbout(e.target.value)} placeholder={tr("e.g. I run a beginners' table on Fridays")} />
+          </>
+        )}
+        <button className="btn btn-primary btn-lg" style={{ marginTop: 16 }} disabled={busy}>{busy ? tr("Creating account…") : house?.registration === "ask" ? tr("Ask for an account") : tr("Create account")}</button>
         <p className="muted small" style={{ margin: "14px 0 0", textAlign: "center" }}>
           {tr("Already have one?")}{" "}<Link href="/login">{tr("Sign in")}</Link>
         </p>
