@@ -16,15 +16,15 @@ T = {
     "title": ("GameTable: your TV is the game table", "GameTable: tu tele es la mesa de juego"),
     "desc": ("Free software that puts D&D and other tabletop RPG maps on your TV. Players join from their phones with no account. For homes, game taverns and clubs, on your own computer.",
              "Programa gratuito que pone los mapas de D&D y otros juegos de rol en tu tele. Los jugadores entran desde su teléfono, sin cuenta. Para casas, tabernas y clubes, en tu propia computadora."),
-    "nav": ((("#tavern", "For taverns"), ("#home", "At home"), ("#install", "Install"), ("#help", "Help")),
-            (("#tavern", "Para tabernas"), ("#home", "En casa"), ("#install", "Instalar"), ("#help", "Ayuda"))),
+    "nav": ((("#tavern", "For taverns"), ("#home", "At home"), ("#install", "Install"), ("#free", "Why free")),
+            (("#tavern", "Para tabernas"), ("#home", "En casa"), ("#install", "Instalar"), ("#free", "Por qué es gratis"))),
     "dev": ("Developer", "Desarrollador"),
     "h1": ("Your TV is the game&nbsp;table", "Tu tele es la mesa de&nbsp;juego"),
     "lead": ("Lay the TV down, or hang it on the wall. The map appears as the heroes explore it, and each player joins from their phone by scanning a code.",
              "Acuesta la tele o cuélgala en la pared. El mapa aparece a medida que los héroes lo exploran, y cada jugador entra desde su teléfono escaneando un código."),
     "cta": ("Install it free", "Instalar gratis"), "cta2": ("I run a tavern or club", "Tengo una taberna o un club"),
-    "facts": (("Free and open source", "No accounts for players", "Runs on your computer", "English and Spanish"),
-              ("Gratis y de código abierto", "Jugadores sin cuenta", "En tu computadora", "Español e inglés")),
+    "facts": (("Free, with no paid version", "No accounts for players", "Runs on your computer", "English and Spanish"),
+              ("Gratis, sin versión de pago", "Jugadores sin cuenta", "En tu computadora", "Español e inglés")),
     "cap": ("The TV during a fight: whose turn it is, the last roll, and the code to join.",
             "La tele durante un combate: de quién es el turno, la última tirada y el código para entrar."),
     "tav_h": ("A tavern where every table has a game", "Una taberna donde cada mesa tiene partida"),
@@ -82,12 +82,20 @@ T = {
     "copy": ("Copy", "Copiar"), "copied": ("Copied", "Copiado"),
     "after": ("<b>Later:</b> in the same folder, <code>./gametable start</code>, <code>stop</code>, <code>backup</code> and <code>update</code>. On Windows, type <code>cmd</code> in the folder's address bar and leave out the <code>./</code>. All the details are in the <a href='{docs}installation.md'>installation guide</a>.",
               "<b>Después:</b> en la misma carpeta, <code>./gametable start</code>, <code>stop</code>, <code>backup</code> y <code>update</code>. En Windows, escribe <code>cmd</code> en la barra de direcciones de la carpeta y quita el <code>./</code>. Los detalles están en la <a href='{docs}installation.md'>guía de instalación</a> (en inglés)."),
-    "help_h": ("Rather not do it yourself?", "¿Prefieres no hacerlo tú?"),
-    "help_p": ("GameTable is free and stays free. If your tavern or club wants a hand, I can set it up, host it for you, or be there when something fails. Write to me and tell me about your place.",
-               "GameTable es gratis y lo seguirá siendo. Si tu taberna o club quiere una mano, puedo instalarlo, alojarlo por ti o estar ahí cuando algo falle. Escríbeme y cuéntame de tu local."),
-    "help_b": ("Write to me", "Escribirme"),
-    "sup_h": ("Did it make a good night?", "¿Les dio una buena noche?"),
-    "sup_p": ("It's a side project. If it helps your group, you can chip in.", "Es un proyecto personal. Si le sirve a tu grupo, puedes aportar."),
+    "free_h": ("Free, all of it", "Gratis, sin letra pequeña"),
+    "free_p": ("Too many tools for the table come with a monthly bill. I wanted one that doesn't. GameTable has no paid version, no subscription and no locked features, for a family at home or a tavern with ten tables. The code is open: it's yours to use, change and share.",
+               "Demasiadas herramientas para la mesa llegan con una cuota mensual. Quería una que no. GameTable no tiene versión de pago, suscripción ni funciones bloqueadas, sea para una familia en casa o una taberna con diez mesas. El código es abierto: puedes usarlo, cambiarlo y compartirlo."),
+    "ways_h": ("How to help it along", "Cómo ayudar"),
+    "ways": ((("Play it and tell me", "What worked, what got in the way. <a href='{repo}/issues'>Open an issue</a> or <a href='mailto:warionv@gmail.com?subject=GameTable'>write to me</a>."),
+              ("Tell your tavern", "Show it to the place where you play, or to the friend who always runs the game."),
+              ("Add something", "An adventure, a correction, some code. <a href='{repo}/blob/main/CONTRIBUTING.md'>Here's how</a>."),
+              ("Chip in", "Only if you feel like it. Nothing is unlocked by paying.")),
+             (("Juega y cuéntame", "Qué funcionó y qué estorbó. <a href='{repo}/issues'>Abre un reporte</a> o <a href='mailto:warionv@gmail.com?subject=GameTable'>escríbeme</a>."),
+              ("Cuéntale a tu taberna", "Muéstralo en el local donde juegas, o a quien siempre dirige la partida."),
+              ("Agrega algo", "Una aventura, una corrección, código. <a href='{repo}/blob/main/CONTRIBUTING.md'>Aquí se explica cómo</a> (en inglés)."),
+              ("Aporta", "Solo si te nace. Pagar no desbloquea nada."))),
+    "hand": ("Run a tavern or club and would rather not install it yourself? I can set it up, host it or help when something fails. <a href='mailto:warionv@gmail.com?subject=GameTable'>Write to me</a>.",
+             "¿Tienes una taberna o un club y prefieres no instalarlo tú? Puedo instalarlo, alojarlo o ayudarte cuando algo falle. <a href='mailto:warionv@gmail.com?subject=GameTable'>Escríbeme</a>."),
     "foot": (("House and TV guide", "house-guide.md"), ("DM guide", "dm-guide.md"), ("Player guide", "player-guide.md")),
     "foot_es": (("Guía de la casa y la tele", "es/guia-de-la-casa.md"), ("Guía del DM (inglés)", "dm-guide.md"), ("Guía del jugador (inglés)", "player-guide.md")),
     "lic": ("MIT license. The included adventure is CC BY 4.0 and compatible with fifth edition.",
@@ -99,7 +107,7 @@ T = {
 CSS = """
 *,*::before,*::after{box-sizing:border-box}body,h1,h2,h3,p,ol,ul,figure{margin:0;padding:0}
 :root{--bg:#121118;--card:#1c1b25;--line:#33313f;--text:#f3f1ec;--soft:#b9b5c4;--gold:#f0b429;--ink:#15141c}
-html{scroll-behavior:smooth;scroll-padding-top:76px}
+html{scroll-behavior:smooth;scroll-padding-top:76px}@media(max-width:760px){html{scroll-padding-top:136px}}
 body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
 a{color:var(--gold)}.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
 h1,h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;line-height:1.12;font-weight:700;text-wrap:balance}
@@ -124,14 +132,14 @@ section{padding:clamp(64px,9vw,112px) 0 0}section>.wrap>p{max-width:680px;margin
 .steps li{counter-increment:s;border-top:2px solid var(--gold);padding-top:14px}.steps h3::before{content:counter(s) ". ";color:var(--gold)}
 .steps p,.feats p{color:var(--soft);margin-top:6px;font-size:16px}
 section>.wrap>p.note{font-size:16px;margin-top:30px}
-.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:30px 34px;margin-top:44px}.feats i{font-style:normal;font-size:25px}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:30px 34px;margin-top:44px}.feats.ways{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:18px 0 30px}.feats i{font-style:normal;font-size:25px}
 .need{margin:22px 0 0 20px;max-width:740px;color:var(--soft)}.need li{margin-top:9px;padding-left:5px}
 .os{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:32px}.os>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0;font-size:16px}
 .os ol{margin:14px 0 0 20px}.os li{margin-bottom:11px;padding-left:4px}
 pre{background:#0a0a0e;border:1px solid var(--line);border-radius:10px;padding:13px;margin-top:9px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .copy{margin-top:7px;background:#34323f;color:var(--text);border:0;border-radius:8px;padding:8px 16px;font:600 14px system-ui,sans-serif;cursor:pointer}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:#25232e;padding:1px 6px;border-radius:5px}
-.band{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(26px,5vw,54px)}.band p{color:var(--soft);max-width:640px;margin:14px 0 24px;font-size:18px}
+
 .give{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 details{margin-top:14px;color:var(--soft)}details img{width:220px;margin-top:12px;border-radius:12px;background:#fff;padding:8px}summary{cursor:pointer}
 footer{margin-top:clamp(64px,9vw,112px);border-top:1px solid var(--line);padding:30px 0 46px;color:var(--soft);font-size:15px}footer nav{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:12px}
@@ -214,14 +222,13 @@ def page(i: int) -> str:
 <h3 style="margin-top:34px">{t["need_h"]}</h3><ul class="need">{"".join(f"<li>{x}</li>" for x in t["need"])}</ul>
 </div></section>
 
-<section id="help"><div class="wrap"><div class="band">
-<h2>{t["help_h"]}</h2><p>{t["help_p"]}</p><a class="btn" href="mailto:warionv@gmail.com?subject=GameTable">{t["help_b"]}</a>
-</div></div></section>
-
-<section id="support"><div class="wrap">
-<h2>{t["sup_h"]}</h2><p>{t["sup_p"]}</p>
+<section id="free"><div class="wrap">
+<h2>{t["free_h"]}</h2><p>{t["free_p"]}</p>
+<h3 id="support" style="margin-top:40px">{t["ways_h"]}</h3>
+<div class="feats ways">{"".join(f"<div><h3>{a}</h3><p>{b.format(repo=REPO)}</p></div>" for a, b in t["ways"])}</div>
 <div class="give"><a class="btn ghost small" href="https://github.com/sponsors/mnavas">♥ GitHub Sponsors</a><a class="btn ghost small" href="https://paypal.me/warionv">PayPal</a></div>
 <details><summary>De Una · Banco Pichincha (Ecuador)</summary><img src="{root}assets/deuna-qr.png" alt="QR De Una, Banco Pichincha" loading="lazy"></details>
+<p class="note" id="help">{t["hand"]}</p>
 </div></section>
 </main>
 <footer><div class="wrap">

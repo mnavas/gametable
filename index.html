@@ -13,7 +13,7 @@
 <style>
 *,*::before,*::after{box-sizing:border-box}body,h1,h2,h3,p,ol,ul,figure{margin:0;padding:0}
 :root{--bg:#121118;--card:#1c1b25;--line:#33313f;--text:#f3f1ec;--soft:#b9b5c4;--gold:#f0b429;--ink:#15141c}
-html{scroll-behavior:smooth;scroll-padding-top:76px}
+html{scroll-behavior:smooth;scroll-padding-top:76px}@media(max-width:760px){html{scroll-padding-top:136px}}
 body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
 a{color:var(--gold)}.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
 h1,h2{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;line-height:1.12;font-weight:700;text-wrap:balance}
@@ -38,14 +38,14 @@ section{padding:clamp(64px,9vw,112px) 0 0}section>.wrap>p{max-width:680px;margin
 .steps li{counter-increment:s;border-top:2px solid var(--gold);padding-top:14px}.steps h3::before{content:counter(s) ". ";color:var(--gold)}
 .steps p,.feats p{color:var(--soft);margin-top:6px;font-size:16px}
 section>.wrap>p.note{font-size:16px;margin-top:30px}
-.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:30px 34px;margin-top:44px}.feats i{font-style:normal;font-size:25px}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:30px 34px;margin-top:44px}.feats.ways{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:18px 0 30px}.feats i{font-style:normal;font-size:25px}
 .need{margin:22px 0 0 20px;max-width:740px;color:var(--soft)}.need li{margin-top:9px;padding-left:5px}
 .os{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:32px}.os>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0;font-size:16px}
 .os ol{margin:14px 0 0 20px}.os li{margin-bottom:11px;padding-left:4px}
 pre{background:#0a0a0e;border:1px solid var(--line);border-radius:10px;padding:13px;margin-top:9px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .copy{margin-top:7px;background:#34323f;color:var(--text);border:0;border-radius:8px;padding:8px 16px;font:600 14px system-ui,sans-serif;cursor:pointer}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:#25232e;padding:1px 6px;border-radius:5px}
-.band{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(26px,5vw,54px)}.band p{color:var(--soft);max-width:640px;margin:14px 0 24px;font-size:18px}
+
 .give{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 details{margin-top:14px;color:var(--soft)}details img{width:220px;margin-top:12px;border-radius:12px;background:#fff;padding:8px}summary{cursor:pointer}
 footer{margin-top:clamp(64px,9vw,112px);border-top:1px solid var(--line);padding:30px 0 46px;color:var(--soft);font-size:15px}footer nav{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:12px}
@@ -56,7 +56,7 @@ footer{margin-top:clamp(64px,9vw,112px);border-top:1px solid var(--line);padding
 <body>
 <header><div class="wrap">
 <a class="brand" href="#"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="#6366f1" d="M16 1.5 28.6 8.7v14.6L16 30.5 3.4 23.3V8.7z"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" d="M16 8l8 13.5H8z"/></svg> GameTable</a>
-<a class="nav" href="#tavern">For taverns</a><a class="nav" href="#home">At home</a><a class="nav" href="#install">Install</a><a class="nav" href="#help">Help</a>
+<a class="nav" href="#tavern">For taverns</a><a class="nav" href="#home">At home</a><a class="nav" href="#install">Install</a><a class="nav" href="#free">Why free</a>
 <a class="nav" href="https://mnavas.github.io/">Developer</a><a class="nav" href="https://github.com/mnavas/gametable">GitHub</a>
 <a class="lang" href="es/" hreflang="es" lang="es">Español</a>
 </div></header>
@@ -65,7 +65,7 @@ footer{margin-top:clamp(64px,9vw,112px);border-top:1px solid var(--line);padding
 <h1>Your TV is the game&nbsp;table</h1>
 <p class="lead">Lay the TV down, or hang it on the wall. The map appears as the heroes explore it, and each player joins from their phone by scanning a code.</p>
 <div class="go"><a class="btn" href="#install">Install it free</a><a class="btn ghost" href="#tavern">I run a tavern or club</a></div>
-<ul class="facts"><li>Free and open source</li><li>No accounts for players</li><li>Runs on your computer</li><li>English and Spanish</li></ul>
+<ul class="facts"><li>Free, with no paid version</li><li>No accounts for players</li><li>Runs on your computer</li><li>English and Spanish</li></ul>
 <figure><div class="tv"><img src="assets/site/tv-en.jpg" alt="A TV showing a cave map with four heroes and three giant rats, the turn order on top and a dice roll in the corner" width="1280" height="720"></div><figcaption>The TV during a fight: whose turn it is, the last roll, and the code to join.</figcaption></figure>
 </div></div>
 
@@ -95,14 +95,13 @@ cd gametable
 <h3 style="margin-top:34px">What you need</h3><ul class="need"><li>A computer that stays on while you play: Windows, Mac or Linux.</li><li>A TV or projector. The surest way is an HDMI cable from a computer; the browser built into some TVs is too old.</li><li>Everyone on the same Wi-Fi. For DMs to prepare from home, they use their own GameTable and bring the adventure as a file.</li></ul>
 </div></section>
 
-<section id="help"><div class="wrap"><div class="band">
-<h2>Rather not do it yourself?</h2><p>GameTable is free and stays free. If your tavern or club wants a hand, I can set it up, host it for you, or be there when something fails. Write to me and tell me about your place.</p><a class="btn" href="mailto:warionv@gmail.com?subject=GameTable">Write to me</a>
-</div></div></section>
-
-<section id="support"><div class="wrap">
-<h2>Did it make a good night?</h2><p>It's a side project. If it helps your group, you can chip in.</p>
+<section id="free"><div class="wrap">
+<h2>Free, all of it</h2><p>Too many tools for the table come with a monthly bill. I wanted one that doesn't. GameTable has no paid version, no subscription and no locked features, for a family at home or a tavern with ten tables. The code is open: it's yours to use, change and share.</p>
+<h3 id="support" style="margin-top:40px">How to help it along</h3>
+<div class="feats ways"><div><h3>Play it and tell me</h3><p>What worked, what got in the way. <a href='https://github.com/mnavas/gametable/issues'>Open an issue</a> or <a href='mailto:warionv@gmail.com?subject=GameTable'>write to me</a>.</p></div><div><h3>Tell your tavern</h3><p>Show it to the place where you play, or to the friend who always runs the game.</p></div><div><h3>Add something</h3><p>An adventure, a correction, some code. <a href='https://github.com/mnavas/gametable/blob/main/CONTRIBUTING.md'>Here's how</a>.</p></div><div><h3>Chip in</h3><p>Only if you feel like it. Nothing is unlocked by paying.</p></div></div>
 <div class="give"><a class="btn ghost small" href="https://github.com/sponsors/mnavas">♥ GitHub Sponsors</a><a class="btn ghost small" href="https://paypal.me/warionv">PayPal</a></div>
 <details><summary>De Una · Banco Pichincha (Ecuador)</summary><img src="assets/deuna-qr.png" alt="QR De Una, Banco Pichincha" loading="lazy"></details>
+<p class="note" id="help">Run a tavern or club and would rather not install it yourself? I can set it up, host it or help when something fails. <a href='mailto:warionv@gmail.com?subject=GameTable'>Write to me</a>.</p>
 </div></section>
 </main>
 <footer><div class="wrap">

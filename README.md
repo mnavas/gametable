@@ -1,8 +1,11 @@
 # GameTable
 
 **Your TV is the game table.** GameTable puts the map on a TV or projector as the heroes explore it, and
-players join from their phones by scanning a code, with no account. It is free, runs on your own computer,
-and works in a home, a game tavern or a club. In English and Spanish.
+players join from their phones by scanning a code, with no account. It runs on your own computer, in a home, a game
+tavern or a club, in English and Spanish.
+
+**It is free, all of it.** Too many tools for the table come with a monthly bill, and this one doesn't: no paid
+version, no subscription, no locked features.
 
 ![The TV during a fight](assets/site/tv-en.jpg)
 
@@ -92,23 +95,21 @@ FastAPI, PostgreSQL and Next.js, in Docker.
 ```bash
 cp .env.example .env
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build   # reloads as you edit
-cd web && npm run lint && npm run typecheck                                 # also finds missing Spanish
+cd web && npm run lint && npm run typecheck                                 # lint also finds missing Spanish
 python3 tools/build_site.py                                                 # the website
 ```
 
 The API tests need a migrated PostgreSQL: see [the CI workflow](.github/workflows/ci.yml).
 
-## Help for taverns and clubs
+## Helping
 
-GameTable is free. If you'd rather not set it up yourself, I can install it, host it or support it:
-[write to me](mailto:warionv@gmail.com?subject=GameTable).
+Play it and [say what got in the way](https://github.com/mnavas/gametable/issues), show it to the place where you
+play, or [add something](CONTRIBUTING.md): an adventure, a correction, code. If you feel like chipping in there is
+[GitHub Sponsors](https://github.com/sponsors/mnavas), [PayPal](https://paypal.me/warionv), or the De Una QR on the
+[website](https://mnavas.github.io/gametable/#support). Paying unlocks nothing.
 
-## Support
-
-GameTable is a free, open-source side project. If it helps your group, you can
-support it via [GitHub Sponsors](https://github.com/sponsors/mnavas),
-[PayPal](https://paypal.me/warionv), or the De Una QR on the
-[website](https://mnavas.github.io/gametable/#support).
+Taverns and clubs that would rather not install it themselves can
+[write to me](mailto:warionv@gmail.com?subject=GameTable): I can set it up, host it or help when something fails.
 
 ## License
 
