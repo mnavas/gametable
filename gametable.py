@@ -479,6 +479,7 @@ def cmd_password():
 
 
 def cmd_update():
+    _check_installed()
     print(f"\n{bold('GameTable — Update')}\n")
 
     step(1, "Pulling latest version…")
